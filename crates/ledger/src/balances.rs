@@ -1,0 +1,296 @@
+//! Derived balances and dashboard metrics. Nothing here is stored; every figure
+//! is recomputed from postings. See docs/FINANCIAL_ENGINE.md for definitions.
+
+use crate::error::Result;
+use crate::rates;
+use crate::types::*;
+use finance_core::{Currency, Decimal, Money, RoundingPolicy};
+use rusqlite::Connection;
+use serde::Serialize;
+use std::collections::BTreeMap;
+
+const POLICY: RoundingPolicy = RoundingPolicy::HalfEven;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AccountBalance {
+    pub account_id: AccountId,
+    pub kind: AccountKind,
+    pub subtype: String,
+    pub currency: Currency,
+    /// Signed ledger balance: debit-positive. Liabilities are normally negative.
+    pub ledger: Money,
+    /// Postings marked cleared or reconciled.
+    pub cleared: Money,
+    pub reconciled: Money,
+    /// For liabilities only: amount owed as a positive number (= -ledger).
+    pub owed: Option<Money>,
+    pub include_in_networth: bool,
+}
+
+pub fn account_balances(conn: &Connection, as_of: Option<&str>) -> Result<Vec<AccountBalance>> {
+    let as_of = as_of.map(check_date).transpose()?;
+    let mut stmt = conn.prepare(
+        "SELECT a.id, a.kind, a.subtype, a.currency, a.include_in_networth,
+                COALESCE(SUM(p.amount_minor), 0),
+                COALESCE(SUM(CASE WHEN p.status IN ('cleared','reconciled') THEN p.amount_minor END), 0),
+                COALESCE(SUM(CASE WHEN p.status = 'reconciled' THEN p.amount_minor END), 0)
+         FROM accounts a
+         LEFT JOIN (SELECT p.* FROM postings p JOIN journal_entries e ON e.id = p.entry_id
+                    WHERE (?1 IS NULL OR e.entry_date <= ?1)) p ON p.account_id = a.id
+         WHERE a.kind IN ('asset','liability')
+         GROUP BY a.id ORDER BY a.sort_order, a.kind, lower(a.name)",
+    )?;
+    let rows = stmt.query_map([as_of], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+            r.get::<_, i64>(4)?,
+            r.get::<_, i64>(5)?,
+            r.get::<_, i64>(6)?,
+            r.get::<_, i64>(7)?,
+        ))
+    })?;
+    let mut out = vec![];
+    for row in rows {
+        let (id, kind, subtype, cur, nw, l, c, rc) = row?;
+        let cur = Currency::new(&cur)?;
+        let kind = AccountKind::parse(&kind)?;
+        let ledger = Money::new(cur, l);
+        out.push(AccountBalance {
+            account_id: id,
+            kind,
+            subtype,
+            currency: cur,
+            ledger,
+            cleared: Money::new(cur, c),
+            reconciled: Money::new(cur, rc),
+            owed: if kind == AccountKind::Liability {
+                Some(ledger.checked_neg()?)
+            } else {
+                None
+            },
+            include_in_networth: nw != 0,
+        });
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CategoryTotal {
+    pub category_id: AccountId,
+    pub name: String,
+    pub amount: Money,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PeriodFlow {
+    pub income: Money,
+    pub expenses: Money,
+    pub net_cash_flow: Money,
+    /// (income - expenses) / income as a percentage, None when income is zero.
+    pub savings_rate_pct: Option<Decimal>,
+    pub by_category: Vec<CategoryTotal>,
+    pub missing_rates: Vec<String>,
+}
+
+/// Net worth etc. as of a date, valued in `reporting` using rates in effect on
+/// that date. Accounts without a rate are excluded and listed in `missing_rates`.
+pub fn net_worth(conn: &Connection, reporting: Currency, as_of: &str) -> Result<NetWorth> {
+    let as_of = check_date(as_of)?;
+    let mut assets = Money::zero(reporting);
+    let mut owed = Money::zero(reporting);
+    let mut cash = Money::zero(reporting);
+    let mut missing: Vec<String> = vec![];
+    for b in account_balances(conn, Some(&as_of))?
+        .into_iter()
+        .filter(|b| b.include_in_networth)
+    {
+        let Some(v) = rates::convert(conn, b.ledger, reporting, &as_of, POLICY)? else {
+            let pair = format!("{}->{}", b.currency, reporting);
+            if !missing.contains(&pair) {
+                missing.push(pair);
+            }
+            continue;
+        };
+        match b.kind {
+            AccountKind::Asset => {
+                assets = assets.checked_add(v)?;
+                if CASH_SUBTYPES.contains(&b.subtype.as_str()) {
+                    cash = cash.checked_add(v)?;
+                }
+            }
+            _ => owed = owed.checked_add(v.checked_neg()?)?,
+        }
+    }
+    Ok(NetWorth {
+        as_of,
+        net_worth: assets.checked_sub(owed)?,
+        assets,
+        liabilities_owed: owed,
+        available_cash: cash,
+        missing_rates: missing,
+    })
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NetWorth {
+    pub as_of: String,
+    pub net_worth: Money,
+    pub assets: Money,
+    pub liabilities_owed: Money,
+    pub available_cash: Money,
+    pub missing_rates: Vec<String>,
+}
+
+/// Income / expense for [from, to] inclusive. Transfers, card payments and
+/// principal repayments never appear here because they touch only
+/// asset/liability/equity accounts. Refunds reduce expenses. Valuation uses the
+/// rate in effect on `to`.
+pub fn period_flow(
+    conn: &Connection,
+    reporting: Currency,
+    from: &str,
+    to: &str,
+) -> Result<PeriodFlow> {
+    let (from, to) = (check_date(from)?, check_date(to)?);
+    let mut stmt = conn.prepare(
+        "SELECT a.id, a.name, a.kind, p.currency, SUM(p.amount_minor)
+         FROM postings p JOIN accounts a ON a.id = p.account_id JOIN journal_entries e ON e.id = p.entry_id
+         WHERE a.kind IN ('income','expense') AND e.entry_date BETWEEN ?1 AND ?2
+         GROUP BY a.id, p.currency",
+    )?;
+    let rows: Vec<(i64, String, String, String, i64)> = stmt
+        .query_map((&from, &to), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?
+        .collect::<std::result::Result<_, _>>()?;
+    let (mut income, mut expenses) = (Money::zero(reporting), Money::zero(reporting));
+    let mut missing: Vec<String> = vec![];
+    let mut cats: BTreeMap<i64, (String, Money)> = BTreeMap::new();
+    for (id, name, kind, cur, sum) in rows {
+        let cur = Currency::new(&cur)?;
+        // income accounts are credit-normal: flip so income is positive
+        let natural = if kind == "income" { -sum } else { sum };
+        let m = Money::new(cur, natural);
+        let Some(v) = rates::convert(conn, m, reporting, &to, POLICY)? else {
+            let pair = format!("{cur}->{reporting}");
+            if !missing.contains(&pair) {
+                missing.push(pair);
+            }
+            continue;
+        };
+        if kind == "income" {
+            income = income.checked_add(v)?;
+        } else {
+            expenses = expenses.checked_add(v)?;
+            let e = cats.entry(id).or_insert((name, Money::zero(reporting)));
+            e.1 = e.1.checked_add(v)?;
+        }
+    }
+    let mut by_category: Vec<CategoryTotal> = cats
+        .into_iter()
+        .filter(|(_, (_, m))| !m.is_zero())
+        .map(|(id, (name, amount))| CategoryTotal {
+            category_id: id,
+            name,
+            amount,
+        })
+        .collect();
+    by_category.sort_by(|a, b| {
+        b.amount
+            .minor()
+            .cmp(&a.amount.minor())
+            .then(a.name.cmp(&b.name))
+    });
+    let net = income.checked_sub(expenses)?;
+    let savings_rate_pct = if income.minor() > 0 {
+        Some(
+            (Decimal::from(net.minor()) * Decimal::from(100) / Decimal::from(income.minor()))
+                .round_dp(1),
+        )
+    } else {
+        None
+    };
+    Ok(PeriodFlow {
+        income,
+        expenses,
+        net_cash_flow: net,
+        savings_rate_pct,
+        by_category,
+        missing_rates: missing,
+    })
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MonthPoint {
+    pub month: String,
+    pub income: Money,
+    pub expenses: Money,
+    pub net_worth: Option<Money>,
+}
+
+fn month_bounds(ym: (i32, u8)) -> (String, String) {
+    let (y, m) = ym;
+    let last = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        _ if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
+        _ => 28,
+    };
+    (
+        format!("{y:04}-{m:02}-01"),
+        format!("{y:04}-{m:02}-{last:02}"),
+    )
+}
+
+/// The `months` calendar months ending with the month containing `end_date`.
+pub fn monthly_series(
+    conn: &Connection,
+    reporting: Currency,
+    end_date: &str,
+    months: u32,
+) -> Result<Vec<MonthPoint>> {
+    let d = parse_date(end_date)?;
+    let (mut y, mut m) = (d.year(), u8::from(d.month()));
+    let mut list = vec![];
+    for _ in 0..months.clamp(1, 60) {
+        list.push((y, m));
+        if m == 1 {
+            y -= 1;
+            m = 12
+        } else {
+            m -= 1
+        }
+    }
+    list.reverse();
+    let mut out = vec![];
+    for ym in list {
+        let (from, to) = month_bounds(ym);
+        let f = period_flow(conn, reporting, &from, &to)?;
+        let nw = net_worth(conn, reporting, &to)?;
+        out.push(MonthPoint {
+            month: from[..7].to_string(),
+            income: f.income,
+            expenses: f.expenses,
+            net_worth: if nw.missing_rates.is_empty() {
+                Some(nw.net_worth)
+            } else {
+                None
+            },
+        });
+    }
+    Ok(out)
+}
+
+/// Sum of every posting in the ledger per currency (must be zero).
+pub fn ledger_trial_balance(conn: &Connection) -> Result<Vec<(String, i64)>> {
+    let mut stmt = conn.prepare(
+        "SELECT currency, SUM(amount_minor) FROM postings GROUP BY currency ORDER BY currency",
+    )?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
+}

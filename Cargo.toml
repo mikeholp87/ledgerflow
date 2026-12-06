@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/finance-core", "crates/database"]
+members = ["crates/finance-core", "crates/database", "crates/ledger"]
 
 [workspace.package]
 version = "0.1.0"
@@ -23,6 +23,8 @@ rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl"]
 tempfile = "3"
 zip = { version = "9", default-features = false }
 finance-core = { path = "crates/finance-core" }
+database = { path = "crates/database" }
+ledger = { path = "crates/ledger" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
