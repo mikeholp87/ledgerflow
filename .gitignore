@@ -1,0 +1,26 @@
+# build output
+target/
+node_modules/
+dist/
+src-tauri/gen/
+
+# secrets and financial data: never commit
+.env
+.env.*
+*.lfvault
+*.lfbackup
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+vaults/
+backups/
+
+# tooling
+.DS_Store
+*.log
+playwright-report/
+test-results/
