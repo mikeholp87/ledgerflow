@@ -6,7 +6,8 @@ use crate::state::AppState;
 use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
 use ledger::{
-    accounts, balances, budget, goals, journal, rates, reconcile, recurring, register, reports, tx,
+    accounts, balances, budget, goals, import, journal, rates, reconcile, recurring, register,
+    reports, rules, tx, xlsx,
 };
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
@@ -130,6 +131,8 @@ pub enum FileKind {
     BackupDir,
     SaveReportCsv,
     SaveReportHtml,
+    SaveReportXlsx,
+    OpenStatement,
 }
 
 /// File dialogs are opened from Rust so the webview never needs fs permissions.
@@ -161,6 +164,13 @@ pub async fn choose_file<R: Runtime>(app: AppHandle<R>, kind: FileKind) -> Res<O
                 .set_file_name("report.html")
                 .add_filter("HTML", &["html"])
                 .blocking_save_file(),
+            FileKind::SaveReportXlsx => d
+                .set_file_name("report.xlsx")
+                .add_filter("Excel workbook", &["xlsx"])
+                .blocking_save_file(),
+            FileKind::OpenStatement => d
+                .add_filter("Bank statements", &STATEMENT_EXTS)
+                .blocking_pick_file(),
         };
         Ok(picked
             .and_then(|p| p.into_path().ok())
@@ -1270,7 +1280,8 @@ pub async fn report_export<R: Runtime>(
     let (kind, ext) = match format.as_str() {
         "csv" => (FileKind::SaveReportCsv, "csv"),
         "html" => (FileKind::SaveReportHtml, "html"),
-        _ => return Err(CmdError::invalid("format must be csv or html")),
+        "xlsx" => (FileKind::SaveReportXlsx, "xlsx"),
+        _ => return Err(CmdError::invalid("format must be csv, html or xlsx")),
     };
     let report = run(&state, move |v| {
         let cur = reporting_currency(v)?;
@@ -1284,13 +1295,399 @@ pub async fn report_export<R: Runtime>(
     if path.extension().and_then(|e| e.to_str()) != Some(ext) {
         path.set_extension(ext);
     }
-    let body = if ext == "csv" {
-        reports::to_csv(&report)
-    } else {
-        reports::to_html(&report)
+    let body: Vec<u8> = match ext {
+        "csv" => reports::to_csv(&report).into_bytes(),
+        "xlsx" => xlsx::to_xlsx(&report)?,
+        _ => reports::to_html(&report).into_bytes(),
     };
     std::fs::write(&path, body)?;
     Ok(Some(path.display().to_string()))
+}
+
+// ----------------------------------------------------------------- imports
+
+const STATEMENT_EXTS: [&str; 6] = ["csv", "txt", "tsv", "ofx", "qfx", "qif"];
+
+/// Read a user-chosen statement. The path comes from a Rust-side file dialog, but is
+/// re-validated here: absolute, a known statement extension, a regular file, size-capped.
+fn read_statement(path: &str) -> Res<(String, Vec<u8>)> {
+    let p = PathBuf::from(path);
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if !p.is_absolute() || !STATEMENT_EXTS.contains(&ext.as_str()) {
+        return Err(CmdError::invalid(
+            "expected an absolute path to a .csv, .ofx, .qfx or .qif file",
+        ));
+    }
+    let meta = std::fs::metadata(&p)?;
+    if !meta.is_file() {
+        return Err(CmdError::invalid("that is not a regular file"));
+    }
+    if meta.len() > importers::MAX_FILE_BYTES as u64 {
+        return Err(CmdError::invalid(format!(
+            "file is larger than {} MiB",
+            importers::MAX_FILE_BYTES / 1024 / 1024
+        )));
+    }
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok((name, std::fs::read(&p)?))
+}
+
+#[derive(Serialize)]
+pub struct SampleRow {
+    date: String,
+    amount: finance_core::Money,
+    payee: String,
+}
+
+#[derive(Serialize)]
+pub struct StatementSummary {
+    index: usize,
+    format: importers::Format,
+    account_ref: String,
+    bank_id: String,
+    account_type: String,
+    currency: Option<Currency>,
+    transactions: usize,
+    errors: Vec<importers::RowError>,
+    error_count: usize,
+    warnings: Vec<String>,
+    ledger_balance: Option<finance_core::Money>,
+    balance_date: Option<String>,
+    first_date: Option<String>,
+    last_date: Option<String>,
+    sample: Vec<SampleRow>,
+}
+
+fn summarize(index: usize, s: &importers::ParsedStatement) -> StatementSummary {
+    let mut dates: Vec<&str> = s.transactions.iter().map(|t| t.date.as_str()).collect();
+    dates.sort_unstable();
+    StatementSummary {
+        index,
+        format: s.format,
+        account_ref: s.account_ref.clone(),
+        bank_id: s.bank_id.clone(),
+        account_type: s.account_type.clone(),
+        currency: s.currency,
+        transactions: s.transactions.len(),
+        errors: s.errors.iter().take(20).cloned().collect(),
+        error_count: s.errors.len(),
+        warnings: s.warnings.clone(),
+        ledger_balance: s.ledger_balance,
+        balance_date: s.balance_date.clone(),
+        first_date: dates.first().map(|d| (*d).to_string()),
+        last_date: dates.last().map(|d| (*d).to_string()),
+        sample: s
+            .transactions
+            .iter()
+            .take(8)
+            .map(|t| SampleRow {
+                date: t.date.clone(),
+                amount: t.amount,
+                payee: t.payee.clone(),
+            })
+            .collect(),
+    }
+}
+
+#[derive(Serialize)]
+pub struct InspectResult {
+    file_name: String,
+    format: importers::Format,
+    size_bytes: usize,
+    csv: Option<importers::CsvPreview>,
+    statements: Vec<StatementSummary>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct TextOptions {
+    delimiter: Option<char>,
+    date_format: Option<importers::DateFormat>,
+    amount_style: Option<importers::AmountStyle>,
+    /// Currency to read QIF amounts in (the target account's).
+    currency: Option<String>,
+}
+
+/// First look at a statement file: its format and, for CSV, a suggested column mapping.
+#[tauri::command]
+pub async fn import_inspect(path: String, options: Option<TextOptions>) -> Res<InspectResult> {
+    blocking(move || {
+        let (file_name, bytes) = read_statement(&path)?;
+        let o = options.unwrap_or_default();
+        let format = importers::detect_format(&file_name, &bytes)?;
+        let (mut csv, mut statements) = (None, vec![]);
+        match format {
+            importers::Format::Csv => csv = Some(importers::csv_inspect(&bytes, o.delimiter)?),
+            importers::Format::Ofx | importers::Format::Qfx => {
+                for (i, s) in importers::parse_ofx(&bytes, format)?.iter().enumerate() {
+                    statements.push(summarize(i, s));
+                }
+            }
+            importers::Format::Qif => {
+                let cur = currency(o.currency.as_deref().unwrap_or("USD"))?;
+                let s = importers::parse_qif(
+                    &bytes,
+                    cur,
+                    o.date_format.unwrap_or_default(),
+                    o.amount_style.unwrap_or_default(),
+                )?;
+                statements.push(summarize(0, &s));
+            }
+        }
+        Ok(InspectResult {
+            file_name,
+            format,
+            size_bytes: bytes.len(),
+            csv,
+            statements,
+        })
+    })
+    .await
+}
+
+/// Live preview of a CSV column mapping (parses, stages nothing).
+#[tauri::command]
+pub async fn import_preview_csv(
+    path: String,
+    mapping: importers::CsvMapping,
+    currency: String,
+) -> Res<StatementSummary> {
+    blocking(move || {
+        let (_, bytes) = read_statement(&path)?;
+        let s = importers::parse_csv(&bytes, &mapping, self::currency(&currency)?)?;
+        Ok(summarize(0, &s))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct StageRequest {
+    path: String,
+    account_id: AccountId,
+    statement_index: Option<usize>,
+    csv_mapping: Option<importers::CsvMapping>,
+    date_format: Option<importers::DateFormat>,
+    amount_style: Option<importers::AmountStyle>,
+}
+
+#[derive(Serialize)]
+pub struct StageOut {
+    batch_id: i64,
+    same_file_committed_at: Option<String>,
+    parse_error_count: usize,
+}
+
+/// Parse the file and stage it for review. Nothing is posted to the ledger.
+#[tauri::command]
+pub async fn import_stage(state: S<'_>, request: StageRequest) -> Res<StageOut> {
+    run(&state, move |v| {
+        let (file_name, bytes) = read_statement(&request.path)?;
+        let format = importers::detect_format(&file_name, &bytes)?;
+        let acct = accounts::get_account(v.conn(), request.account_id)?;
+        let cur = acct
+            .currency
+            .ok_or_else(|| CmdError::invalid("choose an asset or liability account"))?;
+        let parsed = match format {
+            importers::Format::Csv => {
+                let m = request.csv_mapping.as_ref().ok_or_else(|| {
+                    CmdError::invalid("a column mapping is required for CSV files")
+                })?;
+                importers::parse_csv(&bytes, m, cur)?
+            }
+            importers::Format::Ofx | importers::Format::Qfx => {
+                let mut all = importers::parse_ofx(&bytes, format)?;
+                let i = request.statement_index.unwrap_or(0);
+                if i >= all.len() {
+                    return Err(CmdError::invalid("that statement is not in the file"));
+                }
+                all.swap_remove(i)
+            }
+            importers::Format::Qif => importers::parse_qif(
+                &bytes,
+                cur,
+                request.date_format.unwrap_or_default(),
+                request.amount_style.unwrap_or_default(),
+            )?,
+        };
+        let parse_error_count = parsed.errors.len();
+        let r = ledger::import::stage(
+            v.conn_mut(),
+            &parsed,
+            &ledger::import::StageOptions {
+                account_id: request.account_id,
+                file_name,
+                file_sha256: ledger::import::sha256_hex(&bytes),
+            },
+        )?;
+        Ok(StageOut {
+            batch_id: r.batch_id,
+            same_file_committed_at: r.same_file_committed_at,
+            parse_error_count,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn import_batches(state: S<'_>) -> Res<Vec<import::BatchInfo>> {
+    run(&state, |v| Ok(import::list_batches(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn import_batch_get(state: S<'_>, batch_id: i64) -> Res<import::BatchInfo> {
+    run(&state, move |v| Ok(import::get_batch(v.conn(), batch_id)?)).await
+}
+#[tauri::command]
+pub async fn import_rows(
+    state: S<'_>,
+    batch_id: i64,
+    status: Option<String>,
+    offset: i64,
+    limit: i64,
+) -> Res<Vec<import::ImportRow>> {
+    run(&state, move |v| {
+        Ok(import::list_rows(
+            v.conn(),
+            batch_id,
+            status.as_deref(),
+            offset,
+            limit,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn import_set_decision(
+    state: S<'_>,
+    batch_id: i64,
+    row_ids: Vec<i64>,
+    decision: import::Decision,
+) -> Res<usize> {
+    run(&state, move |v| {
+        Ok(import::set_decision(
+            v.conn_mut(),
+            batch_id,
+            &row_ids,
+            decision,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn import_set_row(
+    state: S<'_>,
+    batch_id: i64,
+    row_id: i64,
+    fields: import::RowFields,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(import::set_row_fields(v.conn(), batch_id, row_id, &fields)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn import_set_category(
+    state: S<'_>,
+    batch_id: i64,
+    row_ids: Vec<i64>,
+    category_id: Option<AccountId>,
+) -> Res<usize> {
+    run(&state, move |v| {
+        Ok(import::set_category_bulk(
+            v.conn_mut(),
+            batch_id,
+            &row_ids,
+            category_id,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn import_commit(state: S<'_>, batch_id: i64) -> Res<import::CommitResult> {
+    run(&state, move |v| Ok(import::commit(v.conn_mut(), batch_id)?)).await
+}
+#[tauri::command]
+pub async fn import_discard(state: S<'_>, batch_id: i64) -> Res<()> {
+    run(&state, move |v| {
+        Ok(import::discard(v.conn_mut(), batch_id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn import_rollback(
+    state: S<'_>,
+    batch_id: i64,
+    reason: String,
+) -> Res<import::RollbackResult> {
+    run(&state, move |v| {
+        Ok(import::rollback(v.conn_mut(), batch_id, &reason)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn import_profiles(state: S<'_>) -> Res<Vec<import::Profile>> {
+    run(&state, |v| Ok(import::list_profiles(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn import_profile_save(
+    state: S<'_>,
+    name: String,
+    mapping: importers::CsvMapping,
+) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(import::save_profile(v.conn(), &name, &mapping)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn import_profile_delete(state: S<'_>, id: i64) -> Res<()> {
+    run(&state, move |v| Ok(import::delete_profile(v.conn(), id)?)).await
+}
+
+// ------------------------------------------------------------------- rules
+
+#[tauri::command]
+pub async fn rules_list(state: S<'_>) -> Res<Vec<rules::Rule>> {
+    run(&state, |v| Ok(rules::list_rules(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn rule_create(state: S<'_>, input: rules::RuleInput) -> Res<i64> {
+    run(&state, move |v| Ok(rules::create_rule(v.conn(), &input)?)).await
+}
+#[tauri::command]
+pub async fn rule_update(state: S<'_>, id: i64, input: rules::RuleInput) -> Res<()> {
+    run(&state, move |v| {
+        Ok(rules::update_rule(v.conn(), id, &input)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn rule_delete(state: S<'_>, id: i64) -> Res<()> {
+    run(&state, move |v| Ok(rules::delete_rule(v.conn(), id)?)).await
+}
+#[tauri::command]
+pub async fn rule_test(
+    state: S<'_>,
+    payee: String,
+    memo: String,
+    amount: finance_core::Money,
+    account_id: AccountId,
+) -> Res<rules::Applied> {
+    run(&state, move |v| {
+        Ok(rules::test_rules(
+            v.conn(),
+            &payee,
+            &memo,
+            amount,
+            account_id,
+        )?)
+    })
+    .await
 }
 
 // ----------------------------------------------------------------- backups

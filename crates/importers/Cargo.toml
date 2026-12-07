@@ -1,0 +1,21 @@
+[package]
+name = "importers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Statement parsers (CSV, OFX/QFX, QIF). Pure functions over bytes: no database, no network."
+
+[dependencies]
+finance-core.workspace = true
+csv.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

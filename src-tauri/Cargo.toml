@@ -20,6 +20,7 @@ time.workspace = true
 tracing.workspace = true
 finance-core.workspace = true
 database.workspace = true
+importers.workspace = true
 ledger.workspace = true
 
 [dev-dependencies]

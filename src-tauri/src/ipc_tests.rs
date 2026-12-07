@@ -280,3 +280,197 @@ fn phase2_commands_round_trip_with_the_typescript_argument_names() {
     // integrity check still clean after all of the above
     assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
 }
+
+#[test]
+fn phase3_import_and_rules_commands_round_trip_with_the_typescript_argument_names() {
+    let h = harness();
+    h.ok("demo_open", json!({}));
+    let acc = h.ok("accounts_overview", json!({"includeArchived": false}));
+    let chk = acc["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["name"] == "Everyday Checking")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let cats = h.ok("categories_list", json!({"includeArchived": false}));
+    let food = cats
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "Food and groceries")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    // a synthetic statement on disk (the webview only ever passes a path chosen in a Rust dialog)
+    let dir = tempfile::tempdir().unwrap();
+    let f = dir.path().join("stmt.ofx");
+    std::fs::write(&f, "OFXHEADER:100\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD\n<BANKTRANLIST>\n\
+        <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20240305<TRNAMT>-4.50<FITID>IPC-1<NAME>IPC COFFEE</STMTTRN>\n\
+        <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20240305<TRNAMT>-4.50<FITID>IPC-2<NAME>IPC COFFEE</STMTTRN>\n\
+        </BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n").unwrap();
+    let path = f.display().to_string();
+
+    // path validation
+    for bad in ["relative.ofx", "/etc/passwd", "/tmp"] {
+        let e = h
+            .call("import_inspect", json!({"path": bad, "options": null}))
+            .unwrap_err();
+        assert_eq!(e["code"], "validation", "{bad}: {e}");
+    }
+    let ins = h.ok("import_inspect", json!({"path": path, "options": null}));
+    assert_eq!(ins["format"], "ofx");
+    assert_eq!(ins["statements"][0]["transactions"], 2);
+    assert_eq!(ins["statements"][0]["account_ref"], "");
+
+    // a rule that categorises, then stage
+    let rule = json!({"name": "Coffee", "priority": 10, "enabled": true,
+        "conditions": [{"field": "payee", "op": "contains", "value": "coffee"}],
+        "actions": {"set_category": food, "set_payee": "Corner Coffee", "add_tags": ["ipc"], "set_classification": null, "transfer_account": null}});
+    let rid = h
+        .ok("rule_create", json!({"input": rule}))
+        .as_i64()
+        .unwrap();
+    assert_eq!(h.ok("rules_list", json!({})).as_array().unwrap().len(), 1);
+    let hit = h.ok(
+        "rule_test",
+        json!({"payee": "big coffee", "memo": "", "amount": money(-450), "accountId": chk}),
+    );
+    assert_eq!(hit["category"], food);
+    let mut bad_rule = rule.clone();
+    bad_rule["conditions"] = json!([]);
+    assert_eq!(
+        h.call("rule_create", json!({"input": bad_rule}))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    let mut upd = rule.clone();
+    upd["enabled"] = json!(true);
+    upd["name"] = json!("Coffee v2");
+    h.ok("rule_update", json!({"id": rid, "input": upd}));
+
+    let st = h.ok(
+        "import_stage",
+        json!({"request": {"path": path, "account_id": chk, "statement_index": 0,
+        "csv_mapping": null, "date_format": null, "amount_style": null}}),
+    );
+    let batch = st["batch_id"].as_i64().unwrap();
+    let rows = h.ok(
+        "import_rows",
+        json!({"batchId": batch, "status": null, "offset": 0, "limit": 100}),
+    );
+    assert_eq!(
+        rows.as_array().unwrap().len(),
+        2,
+        "two identical-looking coffees with different ids are both kept"
+    );
+    assert_eq!(rows[0]["category_id"], food);
+    assert_eq!(rows[0]["final_payee"], "Corner Coffee");
+    let row1 = rows[0]["id"].as_i64().unwrap();
+    h.ok("import_set_row", json!({"batchId": batch, "rowId": row1, "fields": {"payee": "Edited", "category_id": food, "transfer_account_id": null, "tags": ["x"], "classification": "personal"}}));
+    h.ok(
+        "import_set_category",
+        json!({"batchId": batch, "rowIds": [row1], "categoryId": food}),
+    );
+    assert_eq!(
+        h.ok(
+            "import_set_decision",
+            json!({"batchId": batch, "rowIds": [row1], "decision": "import"})
+        ),
+        1
+    );
+    let info = h.ok("import_batch_get", json!({"batchId": batch}));
+    assert_eq!(info["counts"]["new"], 2);
+    let done = h.ok("import_commit", json!({"batchId": batch}));
+    assert_eq!(done["imported"], 2);
+    assert_eq!(
+        h.call("import_commit", json!({"batchId": batch}))
+            .unwrap_err()["code"],
+        "protected"
+    );
+
+    // scenario E through the real command layer: the same file again adds nothing
+    let st2 = h.ok(
+        "import_stage",
+        json!({"request": {"path": path, "account_id": chk, "statement_index": 0,
+        "csv_mapping": null, "date_format": null, "amount_style": null}}),
+    );
+    assert!(st2["same_file_committed_at"].is_string());
+    let b2 = st2["batch_id"].as_i64().unwrap();
+    let dup = h.ok(
+        "import_rows",
+        json!({"batchId": b2, "status": "duplicate", "offset": 0, "limit": 100}),
+    );
+    assert_eq!(dup.as_array().unwrap().len(), 2);
+    let e = h
+        .call(
+            "import_set_decision",
+            json!({"batchId": b2, "rowIds": [dup[0]["id"]], "decision": "import"}),
+        )
+        .unwrap_err();
+    assert_eq!(e["code"], "validation", "{e}");
+    assert_eq!(h.ok("import_commit", json!({"batchId": b2}))["imported"], 0);
+    assert_eq!(
+        h.ok("import_batches", json!({})).as_array().unwrap().len(),
+        2
+    );
+
+    // rollback needs a reason, then works once
+    let e = h
+        .call("import_rollback", json!({"batchId": batch, "reason": " "}))
+        .unwrap_err();
+    assert_eq!(e["code"], "validation");
+    assert_eq!(
+        h.ok(
+            "import_rollback",
+            json!({"batchId": batch, "reason": "test"})
+        )["voided"],
+        2
+    );
+    let st3 = h.ok(
+        "import_stage",
+        json!({"request": {"path": path, "account_id": chk, "statement_index": 0,
+        "csv_mapping": null, "date_format": null, "amount_style": null}}),
+    );
+    h.ok("import_discard", json!({"batchId": st3["batch_id"]}));
+
+    // CSV: suggested mapping -> live preview -> saved profile
+    let csv = dir.path().join("bank.csv");
+    std::fs::write(
+        &csv,
+        "Date,Description,Amount\n2024-04-01,Shop,-12.00\n2024-04-02,Pay,500.00\n",
+    )
+    .unwrap();
+    let cp = csv.display().to_string();
+    let ins = h.ok("import_inspect", json!({"path": cp, "options": null}));
+    let mapping = ins["csv"]["suggested"].clone();
+    let prev = h.ok(
+        "import_preview_csv",
+        json!({"path": cp, "mapping": mapping, "currency": "USD"}),
+    );
+    assert_eq!(prev["transactions"], 2);
+    let pid = h
+        .ok(
+            "import_profile_save",
+            json!({"name": "Bank", "mapping": mapping}),
+        )
+        .as_i64()
+        .unwrap();
+    assert_eq!(
+        h.ok("import_profiles", json!({})).as_array().unwrap().len(),
+        1
+    );
+    h.ok("import_profile_delete", json!({"id": pid}));
+    let e = h
+        .call(
+            "import_stage",
+            json!({"request": {"path": cp, "account_id": chk, "statement_index": null,
+        "csv_mapping": null, "date_format": null, "amount_style": null}}),
+        )
+        .unwrap_err();
+    assert_eq!(e["code"], "validation", "CSV needs a mapping");
+    h.ok("rule_delete", json!({"id": rid}));
+    assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
+}

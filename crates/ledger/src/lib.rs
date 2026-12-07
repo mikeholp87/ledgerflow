@@ -10,14 +10,17 @@ pub mod dateutil;
 pub mod demo;
 mod error;
 pub mod goals;
+pub mod import;
 pub mod journal;
 pub mod rates;
 pub mod reconcile;
 pub mod recurring;
 pub mod register;
 pub mod reports;
+pub mod rules;
 pub mod tx;
 mod types;
+pub mod xlsx;
 
 pub use error::{LedgerError, Result};
 pub use types::*;

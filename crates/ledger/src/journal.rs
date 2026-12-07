@@ -289,7 +289,19 @@ pub(crate) fn save_revision(
 /// `transaction_revisions`. Refused for reconciled, voided or reversal entries.
 pub fn replace_entry(conn: &mut Connection, id: EntryId, e: &NewEntry, reason: &str) -> Result<()> {
     let tx = conn.transaction()?;
-    let st = entry_state(&tx, id)?;
+    replace_entry_tx(&tx, id, e, reason)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Same as [`replace_entry`], inside a caller-owned transaction (import commit).
+pub(crate) fn replace_entry_tx(
+    tx: &Transaction,
+    id: EntryId,
+    e: &NewEntry,
+    reason: &str,
+) -> Result<()> {
+    let st = entry_state(tx, id)?;
     ensure_editable(&tx, id, &st, "editing it")?;
     let (date, posted) = validate(&tx, e)?;
     let payee_id = e
@@ -318,14 +330,20 @@ pub fn replace_entry(conn: &mut Connection, id: EntryId, e: &NewEntry, reason: &
         ],
     )?;
     insert_children(&tx, id, e)?;
-    tx.commit()?;
     Ok(())
 }
 
 /// Void by posting an exactly-opposite reversal entry (history is never deleted).
 pub fn void_entry(conn: &mut Connection, id: EntryId, reason: &str) -> Result<EntryId> {
     let tx = conn.transaction()?;
-    let st = entry_state(&tx, id)?;
+    let rev = void_entry_tx(&tx, id, reason)?;
+    tx.commit()?;
+    Ok(rev)
+}
+
+/// Same as [`void_entry`], inside a caller-owned transaction (import rollback).
+pub(crate) fn void_entry_tx(tx: &Transaction, id: EntryId, reason: &str) -> Result<EntryId> {
+    let st = entry_state(tx, id)?;
     ensure_editable(&tx, id, &st, "voiding it")?;
     let (date, payee_id): (String, Option<i64>) = tx.query_row(
         "SELECT entry_date, payee_id FROM journal_entries WHERE id = ?1",
@@ -349,8 +367,72 @@ pub fn void_entry(conn: &mut Connection, id: EntryId, reason: &str) -> Result<En
         "UPDATE journal_entries SET voided_by_entry_id = ?2, revision = revision + 1, updated_at = ?3 WHERE id = ?1",
         (id, rev_id, now),
     )?;
-    tx.commit()?;
     Ok(rev_id)
+}
+
+/// Rebuild a `NewEntry` from a `transaction_revisions` snapshot (used to undo an
+/// import's transfer conversion).
+pub(crate) fn entry_from_snapshot(json: &str) -> Result<NewEntry> {
+    let v: serde_json::Value = serde_json::from_str(json)
+        .map_err(|e| LedgerError::Validation(format!("corrupt snapshot: {e}")))?;
+    let bad = || LedgerError::Validation("corrupt snapshot".into());
+    let head = v.get("entry").ok_or_else(bad)?;
+    let s = |k: &str| head.get(k).and_then(|x| x.as_str()).map(str::to_string);
+    let mut postings = vec![];
+    for p in v
+        .get("postings")
+        .and_then(|p| p.as_array())
+        .ok_or_else(bad)?
+    {
+        let minor: i64 = p
+            .get("amount_minor")
+            .and_then(|x| x.as_str())
+            .and_then(|x| x.parse().ok())
+            .ok_or_else(bad)?;
+        let cur = Currency::new(p.get("currency").and_then(|x| x.as_str()).ok_or_else(bad)?)?;
+        postings.push(NewPosting {
+            account_id: p
+                .get("account_id")
+                .and_then(|x| x.as_i64())
+                .ok_or_else(bad)?,
+            amount: finance_core::Money::new(cur, minor),
+            memo: p.get("memo").and_then(|x| x.as_str()).unwrap_or("").into(),
+            status: Status::parse(
+                p.get("status")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("pending"),
+            )?,
+        });
+    }
+    Ok(NewEntry {
+        date: s("date").ok_or_else(bad)?,
+        posted_date: s("posted_date"),
+        kind: EntryKind::parse(&s("kind").ok_or_else(bad)?)?,
+        payee: s("payee"),
+        memo: s("memo").unwrap_or_default(),
+        reference: s("reference").unwrap_or_default(),
+        exchange_rate: s("exchange_rate").and_then(|r| r.parse().ok()),
+        classification: if s("classification").as_deref() == Some("business") {
+            Classification::Business
+        } else {
+            Classification::Personal
+        },
+        tags: v
+            .get("tags")
+            .and_then(|t| t.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        postings,
+    })
+}
+
+/// Public so imports can record the pre-conversion state of an entry.
+pub(crate) fn snapshot_of(tx: &Connection, id: EntryId) -> Result<String> {
+    snapshot(tx, id)
 }
 
 /// Mark a posting's status (pending/cleared). Reconciled is set only by reconciliation.

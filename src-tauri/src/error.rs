@@ -59,6 +59,12 @@ impl From<finance_core::MoneyError> for CmdError {
     }
 }
 
+impl From<importers::ImportError> for CmdError {
+    fn from(e: importers::ImportError) -> Self {
+        Self::new("validation", e.to_string())
+    }
+}
+
 impl From<std::io::Error> for CmdError {
     fn from(e: std::io::Error) -> Self {
         Self::new("io", e.to_string())
