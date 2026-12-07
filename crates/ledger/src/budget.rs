@@ -244,14 +244,14 @@ fn period_bounds(b: &Budget, key: &str) -> Result<(String, String)> {
 
 // ---------------------------------------------------------------- conversion
 
-struct Conv<'a> {
+pub(crate) struct Conv<'a> {
     conn: &'a Connection,
     to: Currency,
     cache: HashMap<(String, String), Option<Decimal>>,
-    missing: BTreeSet<String>,
+    pub(crate) missing: BTreeSet<String>,
 }
 impl<'a> Conv<'a> {
-    fn new(conn: &'a Connection, to: Currency) -> Self {
+    pub(crate) fn new(conn: &'a Connection, to: Currency) -> Self {
         Self {
             conn,
             to,
@@ -260,7 +260,7 @@ impl<'a> Conv<'a> {
         }
     }
     /// Convert `minor` of `cur` valued at `date`; None (and a recorded warning) when no rate exists.
-    fn minor(&mut self, minor: i64, cur: Currency, date: &str) -> Result<Option<i64>> {
+    pub(crate) fn minor(&mut self, minor: i64, cur: Currency, date: &str) -> Result<Option<i64>> {
         if cur == self.to {
             return Ok(Some(minor));
         }
