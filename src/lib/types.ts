@@ -192,7 +192,7 @@ export interface Report {
 }
 export interface DrillRow { entry_id: number; date: string; payee: string | null; memo: string; account: string; category: string; amount: Money }
 export interface SavedReport { id: number; name: string; request: ReportRequest }
-export type FileKindExt = FileKind | 'save_report_csv' | 'save_report_html' | 'save_report_xlsx'
+export type FileKindExt = FileKind | 'save_report_csv' | 'save_report_html' | 'save_report_xlsx' | 'save_invoice_html' | 'save_accountant_xlsx' | 'save_ledger_csv'
 
 // ------------------------------------------------------------------ Phase 3
 export type DateFormat = 'ymd' | 'mdy' | 'dmy'
@@ -347,3 +347,63 @@ export interface RetirementAnalysis {
   sensitivity: { label: string; return_delta: string; depleted_age: number | null; final_balance_real: Money; success: boolean }[]
 }
 export interface SavedRetirement { id: number; name: string; scenario: RetirementScenario }
+
+// ------------------------------------------------------------------ Phase 5: business
+export interface BusinessProfile {
+  legal_name: string; address: string; tax_id: string; email: string; phone: string; invoice_prefix: string
+  invoice_next_number: number; default_terms_days: number; payment_instructions: string; footer_note: string
+}
+export interface Client {
+  id: number; name: string; email: string; phone: string; address: string; tax_id: string; currency: string | null
+  terms_days: number | null; notes: string; archived: boolean
+}
+export type ClientInput = Omit<Client, 'id' | 'archived'>
+export interface TaxRate { id: number; name: string; rate: string; archived: boolean }
+export interface InvoiceLineInput {
+  description: string; quantity: string; unit_price: Money; tax_rate: string | null; tax_name: string | null; category_id: number | null
+}
+export interface DraftInput { client_id: number; currency: string; issue_date: string; due_date: string | null; notes: string; lines: InvoiceLineInput[] }
+export interface TaxLine { name: string; rate: string; taxable: Money; tax: Money }
+export interface InvoiceTotals { nets: Money[]; subtotal: Money; tax_lines: TaxLine[]; tax: Money; total: Money }
+export type InvoiceStatus = 'draft' | 'unpaid' | 'partial' | 'paid' | 'void'
+export interface InvoiceRow {
+  id: number; number: string | null; status: InvoiceStatus; overdue: boolean; days_overdue: number; client_id: number; client_name: string
+  currency: string; issue_date: string; due_date: string; total: Money; paid: Money; balance: Money
+}
+export interface InvoicePayment {
+  id: number; date: string; amount: Money; fee: Money; account_id: number; account_name: string; entry_id: number; note: string; voided: boolean
+}
+export interface InvoiceDetail {
+  id: number; number: string | null; status: InvoiceStatus; overdue: boolean; days_overdue: number; client_id: number; client_name: string
+  currency: string; issue_date: string; due_date: string; notes: string
+  lines: { position: number; description: string; quantity: string; unit_price: Money; tax_rate: string | null; tax_name: string; category_id: number | null; category_name: string | null; net: Money }[]
+  tax_lines: TaxLine[]; subtotal: Money; tax: Money; total: Money; paid: Money; balance: Money; payments: InvoicePayment[]
+  entry_id: number | null; void_reason: string
+}
+export interface InvoicePaymentInput { invoice_id: number; date: string; amount: Money; account_id: number; fee: Money | null; note: string }
+export interface InvoiceFilter { status?: string | null; client_id?: number | null; from?: string | null; to?: string | null }
+export interface PnlLine { category_id: number; name: string; tax_label: string | null; months: Money[]; total: Money }
+export interface Pnl {
+  from: string; to: string; currency: string; months: string[]; income: PnlLine[]; expenses: PnlLine[]
+  income_by_month: Money[]; expenses_by_month: Money[]; net_by_month: Money[]; income_total: Money; expenses_total: Money; net_total: Money
+  missing_rates: string[]; basis: string; generated_at: string
+}
+export interface AgingRow { client_id: number; client_name: string; currency: string; current: Money; d1_30: Money; d31_60: Money; d61_90: Money; d90_plus: Money; total: Money; invoices: number }
+export interface Aging { as_of: string; rows: AgingRow[]; totals: AgingRow[] }
+export interface SalesTaxSummary {
+  from: string; to: string; payable: Money[]
+  rows: { currency: string; name: string; rate: string; taxable: Money; tax: Money; invoices: number }[]
+}
+export interface TaxGroup { label: string; categories: [string, Money][]; total: Money }
+export interface TaxSummary {
+  from: string; to: string; currency: string; income: TaxGroup[]; expenses: TaxGroup[]; unlabeled: [number, string, string, Money][]
+  income_total: Money; expenses_total: Money; net: Money; missing_rates: string[]; basis: string
+}
+export interface TaxLabelRow { category_id: number; name: string; kind: string; label: string | null }
+export interface FiscalYear { from: string; to: string; label: string }
+export interface BusinessOverview {
+  fiscal_year: FiscalYear; currency: string; ytd_income: Money; ytd_expenses: Money; ytd_profit: Money
+  month_income: Money; month_expenses: Money; month_profit: Money; receivable: Money[]; overdue: Money[]
+  overdue_count: number; open_count: number; draft_count: number; sales_tax_payable: Money[]
+  top_clients: { client_id: number; name: string; invoiced: Money }[]; missing_rates: string[]
+}

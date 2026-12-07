@@ -1,4 +1,4 @@
-# Database schema (v7)
+# Database schema (v9)
 
 SQLCipher 4.20 (AES-256, page HMAC, PBKDF2-HMAC-SHA512 256k iterations by SQLCipher default), WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`. Source: `crates/database/migrations/0001_core.sql`.
 
@@ -32,4 +32,7 @@ Upgrade path tested: v1 vault → v3 keeps data and writes `<vault>.pre-migratio
 ## Schema v4–v7 (Phase 4)
 `0004_loans`: `loan_terms` (one row per liability account: original principal, APR text, term, optional contract payment, first payment date, extra monthly). `0005_valuations`: `account_valuations` (value, delta posted, linked adjustment entry, voided flag). `0006_investments`: `securities`, `security_prices` (decimal text, one per day), `holdings` (brokerage account × security → its own asset account), `investment_txns` (buy/sell with quantity, price, fee, gross, linked entry, voided), `investment_lots` (remaining quantity and cost; FIFO), `lot_disposals` (cost and net proceeds per lot per sale). `0007_retirement`: `retirement_scenarios` (JSON inputs). Only valuations and trades create ledger entries; loans, forecast and retirement are derived/planning only. The "Valuation Adjustments" equity account is created lazily (no migration), because `init_chart` skips existing vaults.
 
-Planned tables (not yet created): invoices/clients, attachments, bank connections.
+## Schema v8–v9 (Phase 5)
+`0008_business`: `business_profile` (single row, defaults inserted by the migration), `clients` (unique case-insensitive name, never deleted), `tax_rates`, `invoices` (draft/issued/void; number assigned only when issued and unique; CHECKs tie number and ledger entry to status), `invoice_lines` (quantity, unit price, per-line tax rate/name, category, stored net), `invoice_payments` (amount applied, fee, receiving account, linked entry, voided flag). `0009_tax_labels`: `category_tax_labels`. Receivable and sales-tax accounts are ordinary `accounts` rows (`is_system = 1`, subtypes `receivable` / `sales_tax`, one per currency) created on first use.
+
+Planned tables (not yet created): attachments, bank connections.

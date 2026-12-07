@@ -9,11 +9,11 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
 })
 
-const nav = (page: import('@playwright/test').Page, name: string) => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name })
+const nav = (page: import('@playwright/test').Page, name: string) => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name, exact: true })
 
 test('navigation shows only built features, grouped', async ({ page }) => {
   for (const n of ['Budget Planner', 'Bills and Income', 'Savings Goals', 'Reconciliation', 'Reports']) await expect(nav(page, n)).toBeVisible()
-  for (const n of ['Invoices', 'Clients', 'Bank connections', 'Payroll']) await expect(nav(page, n)).toHaveCount(0)
+  for (const n of ['Payroll', 'Bank connections', 'Inventory', 'Time tracking']) await expect(nav(page, n)).toHaveCount(0)
 })
 
 test('budget planner: edit a planned amount and see remaining and status update', async ({ page }) => {

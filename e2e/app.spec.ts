@@ -70,7 +70,7 @@ test('command palette and navigation', async ({ page }) => {
   await p.getByRole('textbox', { name: 'Command' }).fill('roadmap')
   await page.keyboard.press('Enter')
   await expect(page.getByText(/planned, not available yet/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Invoices' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Payroll' })).toHaveCount(0)
 })
 
 test('settings: theme, density and font size apply and persist', async ({ page }) => {

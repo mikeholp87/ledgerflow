@@ -5,7 +5,7 @@ const PHASES: [string, 'done' | 'next' | 'later', string[]][] = [
   ['Phase 2 — Practical budgeting', 'done', ['Budgets: category, zero-based, envelope, percentage, 50/30/20, custom; rollovers; suggestions', 'Recurring bills, calendar, subscriptions, detection', 'Savings goals with earmarks and what-if projections', 'Bank reconciliation with audited reopen', 'Core reports with filters, drill-down, CSV and HTML export']],
   ['Phase 3 — Imports & automation', 'done', ['CSV / OFX / QFX / QIF import with duplicate detection and a review step', 'Transfer matching and import rollback', 'Transaction rules applied during import, XLSX report export', 'Not yet: PDF export (use Print in the report view), applying rules to existing transactions, undo of individual edits']],
   ['Phase 4 — Advanced planning', 'done', ['Loan amortization, extra-payment what-ifs and a debt payoff planner', 'Net worth history with dated asset valuations', 'Cash flow forecast with shortfall warnings', 'Investments with FIFO lots, cost basis and gains (prices are typed in)', 'Retirement scenarios', 'Not yet: stock splits, automatic prices, Monte Carlo, taxes in projections']],
-  ['Phase 5 — Business', 'later', ['Clients, invoices, profit & loss, tax organization']],
+  ['Phase 5 — Business', 'done', ['Clients, invoices with tax, payments, voiding and a printable copy', 'Business profit and loss, who owes you, sales tax owed', 'Tax labels on categories and a labelled summary', 'Accountant export (workbook and general ledger CSV)', 'Not yet: credit notes, recurring invoices, emailing invoices, payroll, inventory, time tracking, tax filing']],
   ['Phase 6 — Optional integrations', 'later', ['Bank sync providers, market prices, exchange-rate updates, local/optional AI assistant']],
 ]
 

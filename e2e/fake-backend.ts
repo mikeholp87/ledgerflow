@@ -233,6 +233,78 @@ export function installFakeBackend() {
       }
     },
   })
+  // ---- Phase 5 fakes: business
+  let profile: FRow = { legal_name: '', address: '', tax_id: '', email: '', phone: '', invoice_prefix: 'INV-', invoice_next_number: 1, default_terms_days: 30, payment_instructions: '', footer_note: '' }
+  let clientList: FRow[] = []
+  let rateList: FRow[] = []
+  let invList: FRow[] = []
+  const labelMap: Record<number, string> = {}
+  const fakeTotals = (lines: FRow[]) => {
+    const nets = lines.map((l) => Math.round(Number(l.quantity) * Number(l.unit_price.minor)))
+    const groups = new Map<string, { name: string; taxable: number }>()
+    lines.forEach((l, i) => { if (l.tax_rate) { const g = groups.get(l.tax_rate) ?? { name: l.tax_name || `Tax ${l.tax_rate}%`, taxable: 0 }; g.taxable += nets[i] ?? 0; groups.set(l.tax_rate, g) } })
+    const tax_lines = [...groups.entries()].map(([rate, g]) => ({ name: g.name, rate, taxable: m(g.taxable), tax: m(Math.round((g.taxable * Number(rate)) / 100)) }))
+    const subtotal = nets.reduce((a, b) => a + b, 0), tax = tax_lines.reduce((a, t) => a + Number(t.tax.minor), 0)
+    return { nets: nets.map((n) => m(n)), subtotal: m(subtotal), tax_lines, tax: m(tax), total: m(subtotal + tax) }
+  }
+  const paidOf = (i: FRow) => i.payments.filter((p: FRow) => !p.voided).reduce((a: number, p: FRow) => a + Number(p.amount.minor), 0)
+  const view = (i: FRow) => {
+    const t = fakeTotals(i.lines), paid = paidOf(i)
+    const status = i.stored === 'draft' ? 'draft' : i.stored === 'void' ? 'void' : paid >= Number(t.total.minor) ? 'paid' : paid > 0 ? 'partial' : 'unpaid'
+    const balance = status === 'draft' || status === 'void' ? Number(t.total.minor) : Number(t.total.minor) - paid
+    const overdue = ['unpaid', 'partial'].includes(status) && i.due_date < '2026-01-01'
+    return { id: i.id, number: i.number, status, overdue, days_overdue: overdue ? 40 : 0, client_id: i.client_id, client_name: clientList.find((c) => c.id === i.client_id)?.name ?? '?', currency: i.currency, issue_date: i.issue_date, due_date: i.due_date, notes: i.notes,
+      lines: i.lines.map((l: FRow, k: number) => ({ position: k, description: l.description, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate, tax_name: l.tax_name ?? '', category_id: l.category_id, category_name: null, net: t.nets[k] })),
+      tax_lines: t.tax_lines, subtotal: t.subtotal, tax: t.tax, total: t.total, paid: m(status === 'void' ? 0 : paid), balance: m(balance), payments: i.payments, entry_id: i.stored === 'draft' ? null : 1, void_reason: i.void_reason ?? '' }
+  }
+  Object.assign(handlers, {
+    business_profile_get: () => profile,
+    business_profile_set: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (/[\s/]/.test(a.profile.invoice_prefix)) return Promise.reject({ code: 'validation', message: 'the invoice prefix cannot contain spaces or slashes' })
+      profile = a.profile; return null
+    },
+    clients_list: (a: Record<string, any>) => clientList.filter((c) => a.includeArchived || !c.archived), // eslint-disable-line @typescript-eslint/no-explicit-any
+    client_create: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (clientList.some((c) => c.name.toLowerCase() === a.input.name.trim().toLowerCase())) return Promise.reject({ code: 'validation', message: `a client named "${a.input.name}" already exists` })
+      clientList.push({ id: clientList.length + 1, ...a.input, archived: false }); return clientList.length
+    },
+    client_update: (a: Record<string, any>) => { clientList = clientList.map((c) => (c.id === a.id ? { ...c, ...a.input } : c)); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    client_archive: (a: Record<string, any>) => { clientList = clientList.map((c) => (c.id === a.id ? { ...c, archived: a.archived } : c)); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    tax_rates_list: (a: Record<string, any>) => rateList.filter((r) => a.includeArchived || !r.archived), // eslint-disable-line @typescript-eslint/no-explicit-any
+    tax_rate_create: (a: Record<string, any>) => { rateList.push({ id: rateList.length + 1, name: a.name, rate: a.rate, archived: false }); return rateList.length }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    tax_rate_archive: (a: Record<string, any>) => { rateList = rateList.map((r) => (r.id === a.id ? { ...r, archived: a.archived } : r)); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoice_preview_totals: (a: Record<string, any>) => fakeTotals(a.lines), // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoice_draft_create: (a: Record<string, any>) => { invList.push({ id: invList.length + 1, stored: 'draft', number: null, payments: [], ...a.input, due_date: a.input.due_date ?? '2026-12-31' }); return invList.length }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoice_draft_update: (a: Record<string, any>) => { invList = invList.map((i) => (i.id === a.id ? { ...i, ...a.input, due_date: a.input.due_date ?? i.due_date } : i)); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoice_draft_delete: (a: Record<string, any>) => { invList = invList.filter((i) => i.id !== a.id); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoice_issue: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const i = invList.find((x) => x.id === a.id)!; i.stored = 'issued'; i.number = `${profile.invoice_prefix}${String(profile.invoice_next_number++).padStart(4, '0')}`; return view(i)
+    },
+    invoice_get: (a: Record<string, any>) => view(invList.find((x) => x.id === a.id)!), // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoices_list: (a: Record<string, any>) => invList.map(view).filter((v) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const f = a.filter.status
+      if (f === 'open') return v.status === 'unpaid' || v.status === 'partial'
+      if (f === 'overdue') return v.overdue
+      return !f || v.status === f
+    }).map((v) => ({ ...v, lines: undefined })),
+    invoice_payment: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const i = invList.find((x) => x.id === a.input.invoice_id)!, v = view(i)
+      if (Number(a.input.amount.minor) > Number(v.balance.minor)) return Promise.reject({ code: 'validation', message: 'that is more than the invoice balance' })
+      i.payments.push({ id: i.payments.length + 1, date: a.input.date, amount: a.input.amount, fee: a.input.fee ?? m(0), account_id: a.input.account_id, account_name: 'Checking', entry_id: 2, note: a.input.note, voided: false }); return view(i)
+    },
+    invoice_payment_void: (a: Record<string, any>) => { for (const i of invList) for (const p of i.payments) if (p.id === a.paymentId) { p.voided = true; return view(i) } return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoice_void: (a: Record<string, any>) => { const i = invList.find((x) => x.id === a.id)!; i.stored = 'void'; i.void_reason = a.reason; return view(i) }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    invoice_export_html: () => '/tmp/invoice.html',
+    business_fiscal_year: () => ({ from: '2026-01-01', to: '2026-12-31', label: '2026' }),
+    business_overview: () => { const vs = invList.map(view); const open = vs.filter((v) => v.status === 'unpaid' || v.status === 'partial'); return { fiscal_year: { from: '2026-01-01', to: '2026-12-31', label: '2026' }, currency: 'USD', ytd_income: m(190000), ytd_expenses: m(47000), ytd_profit: m(143000), month_income: m(70000), month_expenses: m(30000), month_profit: m(40000), receivable: open.length ? [m(open.reduce((a, v) => a + Number(v.balance.minor), 0))] : [], overdue: [], overdue_count: 0, open_count: open.length, draft_count: vs.filter((v) => v.status === 'draft').length, sales_tax_payable: [m(10500)], top_clients: [{ client_id: 1, name: 'Acme', invoiced: m(190000) }], missing_rates: [] } },
+    business_pnl: () => ({ from: '2026-01-01', to: '2026-03-31', currency: 'USD', months: ['2026-01', '2026-02', '2026-03'], income: [{ category_id: 11, name: 'Consulting', tax_label: 'Gross receipts', months: [m(150000), m(40000), m(0)], total: m(190000) }], expenses: [{ category_id: 10, name: 'Travel', tax_label: null, months: [m(0), m(0), m(30000)], total: m(30000) }, { category_id: 12, name: 'Software', tax_label: 'Office expenses', months: [m(5000), m(12000), m(0)], total: m(17000) }], income_by_month: [m(150000), m(40000), m(0)], expenses_by_month: [m(5000), m(12000), m(30000)], net_by_month: [m(145000), m(28000), m(-30000)], income_total: m(190000), expenses_total: m(47000), net_total: m(143000), missing_rates: [], basis: 'Business-classified transactions as dated. Not a statutory statement or tax advice.', generated_at: '2026-04-01T00:00:00Z' }),
+    business_aging: () => ({ as_of: '2026-04-01', rows: [{ client_id: 1, client_name: 'Acme', currency: 'USD', current: m(5000), d1_30: m(10000), d31_60: m(0), d61_90: m(0), d90_plus: m(7000), total: m(22000), invoices: 3 }], totals: [{ client_id: 0, client_name: 'Total', currency: 'USD', current: m(5000), d1_30: m(10000), d31_60: m(0), d61_90: m(0), d90_plus: m(7000), total: m(22000), invoices: 3 }] }),
+    business_sales_tax: () => ({ from: '2026-01-01', to: '2026-03-31', payable: [m(12400)], rows: [{ currency: 'USD', name: 'VAT', rate: '7', taxable: m(150000), tax: m(10500), invoices: 1 }] }),
+    business_tax_labels: () => [{ category_id: 11, name: 'Consulting', kind: 'income', label: labelMap[11] ?? 'Gross receipts' }, { category_id: 10, name: 'Travel', kind: 'expense', label: labelMap[10] ?? null }],
+    business_tax_label_set: (a: Record<string, any>) => { if (a.label) labelMap[a.categoryId] = a.label; else delete labelMap[a.categoryId]; return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    business_tax_summary: () => ({ from: '2026-01-01', to: '2026-03-31', currency: 'USD', income: [{ label: 'Gross receipts', categories: [['Consulting', m(190000)]], total: m(190000) }], expenses: [{ label: 'Office expenses', categories: [['Software', m(17000)]], total: m(17000) }], unlabeled: labelMap[10] ? [] : [[10, 'Travel', 'expense', m(30000)]], income_total: m(190000), expenses_total: m(17000 + (labelMap[10] ? 30000 : 0)), net: m(173000 - (labelMap[10] ? 30000 : 0)), missing_rates: [], basis: 'Business-classified transactions as dated. Not a statutory statement or tax advice.' }),
+    accountant_export_xlsx: () => '/tmp/accountant.xlsx', accountant_export_csv: () => '/tmp/ledger.csv',
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — unreleased (Phase 5: business)
+- Business profile, clients, tax rates; invoices with draft → issue → payments → void, exact per-rate tax, per-currency receivable and sales-tax accounts, printable escaped HTML copy
+- Business reports: profit and loss, who owes you (aging), sales tax, tax labels and summary, overview; accountant workbook (XLSX) and general-ledger CSV
+- Schema v8–v9; 30 IPC commands; four new pages
+- Fix: the reversal made when voiding an entry now keeps the original's business/personal classification
+
 ## 0.4.0 — unreleased (Phase 4: advanced planning)
 - Loans: exact amortization, extra-payment what-if, next-payment split estimate, calculator; debt payoff planner (avalanche / snowball / minimum-only comparison)
 - Asset valuations (visible adjustments against a Valuation Adjustments equity account) and month-end net-worth history with breakdown

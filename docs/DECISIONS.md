@@ -51,3 +51,12 @@
 | 47 | Quantities and prices are validated as plain decimals (no exponents/signs/separators) | Same strictness as money parsing; `1e3` is refused rather than interpreted. |
 | 48 | SQLCipher's crypto provider is initialised once on a throwaway connection before the first keyed open | Removes an intermittent first-use race (~1 in 3 parallel test runs failed before; 0 of 40 after). |
 | 49 | Migrations 0004-0007 are one per slice and were not edited after commit | Keeps the "applied migrations are immutable" rule intact from here on. |
+| 50 | One vault is one set of books; a separate company is a separate vault; entries are classified personal/business inside a vault | Isolation (own key, backups, export) without inventing multi-tenant plumbing; mixed personal/business use is still supported. |
+| 51 | Invoice income is recognised when the invoice is issued (receivable), payments are applied through the invoice, other business expenses are ordinary transactions | A real accounting event posts once; receiving money cannot double-count income. The P&L says it mixes bases (income at issue, expenses when recorded). |
+| 52 | Issued invoices are immutable; correct by void + reissue; numbers are never reused; drafts are documents and deletable | Audit-friendly and what accountants expect; nothing in the ledger changes until you issue. |
+| 53 | Tax is computed per rate group on stored line nets (half-even) | Totals can't drift from the ledger and match common invoicing practice. |
+| 54 | Receivable and sales-tax-payable are per-currency, lazily created system accounts, excluded from valuations and protected from edits | Multi-currency invoicing stays balanced; no migration needed for existing vaults. |
+| 55 | A void's reversal entry copies the original's classification | Business-only reports must net voids out; this was a latent Phase 1 bug (reversals were always personal) found while designing the P&L. Old reversals are not rewritten. |
+| 56 | Tax labels are user-defined text on categories; unlabelled categories are listed, not hidden | The app organises, it does not decide what is deductible or file anything. |
+| 57 | The accountant export contains business entries only and states known gaps (e.g. missing exchange rates) | No personal data leaks into what is sent to a third party; nothing silently omitted. |
+| 58 | Migrations 0008 and 0009 are separate and were not edited after commit | Keeps applied migrations immutable. |

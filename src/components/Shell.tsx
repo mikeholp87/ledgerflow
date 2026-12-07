@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target, FileUp, Wand2, Landmark, TrendingUp, LineChart, Briefcase, Hourglass } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target, FileUp, Wand2, Landmark, TrendingUp, LineChart, Briefcase, Hourglass, Building2, FileText, Users, ClipboardList } from 'lucide-react'
 import { api } from '@/lib/ipc'
 import { RANGE_LABELS, rangeFor, type RangeKey, isValidIsoDate } from '@/lib/dates'
 import { Badge, Button, Input, Select } from '@/components/ui'
@@ -20,6 +20,10 @@ import { Reports } from '@/features/reports/Reports'
 import { Debt } from '@/features/debt/Debt'
 import { Forecast } from '@/features/forecast/Forecast'
 import { Retirement } from '@/features/retirement/Retirement'
+import { BusinessHome } from '@/features/business/BusinessHome'
+import { Invoices } from '@/features/business/Invoices'
+import { Clients } from '@/features/business/Clients'
+import { BusinessReports } from '@/features/business/BusinessReports'
 import { NetWorth } from '@/features/networth/NetWorth'
 import { Investments } from '@/features/investments/Investments'
 import { Import } from '@/features/imports/Import'
@@ -45,6 +49,12 @@ const NAV: { group: string; items: { id: Page; label: string; icon: React.ReactN
     { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} /> },
     { id: 'networth', label: 'Net Worth and Assets', icon: <TrendingUp size={18} /> },
     { id: 'invest', label: 'Investments', icon: <Briefcase size={18} /> },
+  ] },
+  { group: 'Business', items: [
+    { id: 'business', label: 'Business Overview', icon: <Building2 size={18} /> },
+    { id: 'invoices', label: 'Invoices', icon: <FileText size={18} /> },
+    { id: 'clients', label: 'Clients', icon: <Users size={18} /> },
+    { id: 'bizreports', label: 'Business Reports', icon: <ClipboardList size={18} /> },
   ] },
   { group: 'Automation', items: [
     { id: 'import', label: 'Import statements', icon: <FileUp size={18} /> },
@@ -130,6 +140,10 @@ export function Shell() {
             {page === 'reports' && <Reports />}
             {page === 'forecast' && <Forecast />}
             {page === 'retirement' && <Retirement />}
+            {page === 'business' && <BusinessHome />}
+            {page === 'invoices' && <Invoices />}
+            {page === 'clients' && <Clients />}
+            {page === 'bizreports' && <BusinessReports />}
             {page === 'debt' && <Debt />}
             {page === 'networth' && <NetWorth />}
             {page === 'invest' && <Investments />}

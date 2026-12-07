@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
 })
 
-const nav = (page: import('@playwright/test').Page, name: string) => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name })
+const nav = (page: import('@playwright/test').Page, name: string) => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name, exact: true })
 
 test('loans: add terms, see the projection, and what an extra payment saves', async ({ page }) => {
   await nav(page, 'Debt and Loans').click()
