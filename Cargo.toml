@@ -22,9 +22,9 @@ tracing = "0.1"
 rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl"] }
 tempfile = "3"
 zip = { version = "9", default-features = false }
-finance-core = { path = "crates/finance-core" }
-database = { path = "crates/database" }
-ledger = { path = "crates/ledger" }
+finance-core = { path = "crates/finance-core", version = "0.1.0" }
+database = { path = "crates/database", version = "0.1.0" }
+ledger = { path = "crates/ledger", version = "0.1.0" }
 tauri = { version = "2.13", features = [] }
 tauri-build = "2.8"
 tauri-plugin-dialog = "2.9"

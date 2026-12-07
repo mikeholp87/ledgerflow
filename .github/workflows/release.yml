@@ -1,0 +1,55 @@
+# Release builds run on native runners, produce unsigned artifacts + checksums + SBOM.
+# Signing is NOT configured: add secrets and signing config before distributing publicly.
+name: Release
+on:
+  workflow_dispatch:
+  push: { tags: ["v*"] }
+
+permissions: { contents: read }
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-22.04, bundles: "deb,appimage,rpm" } # older glibc baseline
+          - { os: windows-2025, bundles: "msi,nsis" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libgtk-3-dev libsoup-3.0-dev perl make rpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --bundles ${{ matrix.bundles }}
+      - name: Checksums
+        shell: bash
+        run: |
+          cd target/release/bundle
+          find . -type f \( -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' -o -name '*.msi' -o -name '*.exe' \) -exec sha256sum {} \; > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ledgerflow-${{ runner.os }}
+          path: |
+            target/release/bundle/**/*.deb
+            target/release/bundle/**/*.AppImage
+            target/release/bundle/**/*.rpm
+            target/release/bundle/**/*.msi
+            target/release/bundle/**/*.exe
+            target/release/bundle/SHA256SUMS.txt
+
+  sbom:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-cyclonedx --locked && cargo cyclonedx --format json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: "**/*.cdx.json" }

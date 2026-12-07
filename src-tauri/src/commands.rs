@@ -865,3 +865,58 @@ pub async fn backup_restore(
     })
     .await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_must_be_absolute_with_the_right_extension() {
+        assert!(with_ext("/tmp/a.lfvault", "lfvault").is_ok());
+        for bad in [
+            "relative.lfvault",
+            "/tmp/a.db",
+            "/tmp/a.lfvault.exe",
+            "/tmp/a",
+            "",
+            "../x.lfvault",
+        ] {
+            assert!(with_ext(bad, "lfvault").is_err(), "{bad}");
+        }
+        assert!(with_ext("/tmp/a.lfvault", "lfbackup").is_err());
+    }
+
+    #[test]
+    fn only_whitelisted_settings_are_reachable() {
+        assert!(SETTING_KEYS.contains(&"autolock_minutes"));
+        for forbidden in [
+            "passphrase",
+            "key",
+            "reporting_currency",
+            "schema_version",
+            "",
+        ] {
+            assert!(!SETTING_KEYS.contains(&forbidden));
+        }
+    }
+
+    #[test]
+    fn errors_map_to_stable_codes() {
+        assert_eq!(
+            CmdError::from(database::DbError::WrongPassphrase).code,
+            "wrong_passphrase"
+        );
+        assert_eq!(
+            CmdError::from(ledger::LedgerError::Protected("x".into())).code,
+            "protected"
+        );
+        assert_eq!(
+            CmdError::from(ledger::LedgerError::Unbalanced {
+                currency: "USD".into(),
+                diff_minor: 1
+            })
+            .code,
+            "unbalanced"
+        );
+    }
+}

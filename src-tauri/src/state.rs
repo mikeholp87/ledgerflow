@@ -82,3 +82,54 @@ impl AppState {
         self.vault.lock().map(|g| g.is_some()).unwrap_or(false)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use database::{Passphrase, WorkspaceInit};
+
+    fn vault(dir: &std::path::Path) -> Vault {
+        Vault::create(
+            &dir.join("s.lfvault"),
+            &Passphrase::new("correct horse battery").unwrap(),
+            &WorkspaceInit {
+                name: "S".into(),
+                reporting_currency: finance_core::Currency::new("USD").unwrap(),
+                country: String::new(),
+                date_format: "YYYY-MM-DD".into(),
+                fiscal_year_start_month: 1,
+                budgeting_method: "category".into(),
+                is_demo: false,
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn commands_fail_closed_when_locked_and_lock_releases_the_vault() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = AppState::new();
+        assert_eq!(s.with_vault(|_| Ok(())).unwrap_err().code, "locked");
+        s.install(vault(dir.path())).unwrap();
+        assert!(s.is_unlocked());
+        assert!(s.with_vault(|v| Ok(v.path().exists())).unwrap());
+        assert!(s.lock());
+        assert!(!s.lock(), "second lock is a no-op");
+        assert_eq!(s.with_vault(|_| Ok(())).unwrap_err().code, "locked");
+        // The instance lock and DB handle were released: the same file reopens.
+        Vault::open(
+            &dir.path().join("s.lfvault"),
+            &Passphrase::unchecked("correct horse battery"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn idle_clock_resets_on_touch() {
+        let s = AppState::new();
+        s.touch();
+        assert_eq!(s.idle_minutes(), 0);
+        s.set_autolock_minutes(5);
+        assert_eq!(s.autolock_minutes(), 5);
+    }
+}

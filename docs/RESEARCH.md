@@ -1,6 +1,6 @@
 # LedgerFlow research notes
 
-Status: **in progress** (Phase 0). Only facts verified in-session are listed. Dated 2026-12-06.
+Status: Phase 0 complete for what Phase 1 needs; provider/FX/market-data research is deferred to Phase 6. Only facts verified in-session are listed. Dated 2026-12-06/07.
 
 ## Environment (verified)
 Debian forky/sid x86_64, rustc/cargo 1.99.1, Node 24.16, pnpm 12.26, gcc 16.2,
@@ -25,21 +25,33 @@ webkit2gtk-4.1 2.52.6, openssl 3.6.5, librsvg 2.63, libsoup3 3.8.1.
 | react | 19.3.1 | |
 | vite | 8.4.1 | |
 | tailwindcss | 4.3.5 | |
-| @tanstack/react-query / react-table / react-virtual | 5.108.6 / 9.3.1 / 3.14.32 | |
+| @tanstack/react-query / react-table / react-virtual | 5.108.6 / 9.3.1 (**using 8.21.3**, v9 is a rewrite) / 3.14.32 | |
 | zustand | 5.1.0 | |
 | echarts | 6.1.0 | |
 | vitest | 5.1.2 | |
 | @playwright/test | 1.65.2 | |
-| typescript | 7.0.2 | verify toolchain compatibility (eslint, vite) before adopting |
+| typescript | 7.0.2 latest; **using 5.9.3** | `typescript-eslint` supports `<6.1.0`; revisit when it supports 7 |
 | lucide-react | 1.88.0 | |
 
-Licences and advisories: to be checked with `cargo deny` / `cargo audit` once the workspace exists.
+## Licences and advisories (checked 2026-12-07)
+- `cargo audit`: 0 vulnerabilities; 1 warning — `chrono` 0.4.45 *unmaintained* (RUSTSEC-2026-0543), transitive via Tauri.
+- `cargo deny check licenses advisories bans sources`: pass (`deny.toml`). SQLCipher vendored crate (`sqlcipher-src`) declares `MIT AND BSD-3-Clause AND blessing AND WTFPL`; all permissive.
+- `pnpm audit --prod`: no known vulnerabilities.
+- SQLCipher 4.20.0 community (SQLite 3.54.1) verified at runtime via `PRAGMA cipher_version`; `VACUUM INTO` verified to keep encryption with the same key (probe, 2026-12-06).
 
 ## Decisions so far
 - SQLCipher via `rusqlite` feature `bundled-sqlcipher-vendored-openssl` (no system SQLCipher needed, same on Windows).
 - Tauri 2.x stable, not 3.0 alpha.
 - Quicken `.qdf` files: no legally usable, verified importer known; **not supported**. QIF/QFX/CSV only.
 - Bank sync, FX rate APIs, market data, AI: external services, all optional; none enabled in Phase 1.
+
+## Behaviours worth knowing
+- Tauri documents that non-async commands run on the main thread (not re-verified here) → all commands are `async` + `spawn_blocking`.
+- `File::try_lock` (stable since Rust 1.89; compiled and tested here) is used for single-instance locking; MSRV set to 1.89.
+- WebKitGTK rendered native `<select>` with a white background in dark mode until `color-scheme: dark` was set (observed in a screenshot of the native app).
+
+## Limitations of this research
+The official documentation sites listed in the project brief were **not read in full** during this session (no document fetch was performed). Versions, licences and advisories above come from registry queries and tools; security-relevant behaviour (encryption, backup, locking) was verified by tests/probes rather than by documentation review.
 
 ## Still to research
 Official docs review (Tauri security/capabilities, SQLite backup, SQLCipher, OWASP), provider terms/coverage

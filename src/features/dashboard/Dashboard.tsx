@@ -128,7 +128,7 @@ function AccountList({ d }: { d: D }) {
       {d.accounts.filter((a) => a.include_in_networth).map((a) => (
         <li key={a.account_id}><button className="flex w-full items-center justify-between py-2 hover:bg-panel2" onClick={() => go('transactions', { accountId: a.account_id })}>
           <span>{name(a.account_id)} {a.kind === 'liability' ? <Badge tone="warn">owed</Badge> : null}</span>
-          <span className="num">{formatMoney(a.kind === 'liability' && a.owed ? a.owed : a.ledger)} <span className="text-xs text-muted">{a.currency}</span></span>
+          <span className="num">{formatMoney(a.kind === 'liability' && a.owed ? a.owed : a.ledger)}</span>
         </button></li>
       ))}
     </ul>

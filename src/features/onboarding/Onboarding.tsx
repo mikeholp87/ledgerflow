@@ -64,7 +64,7 @@ export function Onboarding() {
   }
 
   return (
-    <main className="flex h-full items-center justify-center overflow-y-auto p-6">
+    <main id="main" className="flex h-full items-center justify-center overflow-y-auto p-6">
       <div className="w-full max-w-3xl">
         <header className="mb-6 flex items-center gap-3">
           <img src="/icon.png" alt="" className="h-10 w-10 rounded-lg" onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} />

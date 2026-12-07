@@ -57,12 +57,16 @@ html[data-density='compact'] { --row-h: 30px; }
   --font-sans: ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans', 'Inter', Roboto, sans-serif;
 }
 
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
 html { font-size: calc(16px * var(--font-scale)); }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); margin: 0; overflow: hidden; }
 #root { height: 100vh; }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
 :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
-button, select, input { font: inherit; }
+button, select, input, textarea { font: inherit; }
+select, input, textarea { background-color: var(--panel); color: var(--fg); }
+option { background-color: var(--panel); color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }

@@ -11,9 +11,20 @@ use std::time::Duration;
 use tauri::{Emitter, Manager};
 
 fn main() {
+    let t0 = std::time::Instant::now();
     let state = Arc::new(AppState::new());
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .on_page_load(move |_, payload| {
+            // Opt-in startup measurement: LEDGERFLOW_STARTUP_LOG=1 (prints to stderr only).
+            if std::env::var_os("LEDGERFLOW_STARTUP_LOG").is_some() {
+                eprintln!(
+                    "startup: page {:?} at {} ms",
+                    payload.event(),
+                    t0.elapsed().as_millis()
+                );
+            }
+        })
         .manage(Arc::clone(&state))
         .setup(move |app| {
             if let Ok(dir) = app.path().app_data_dir() {
