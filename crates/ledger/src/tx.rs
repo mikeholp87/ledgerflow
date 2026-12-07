@@ -83,7 +83,11 @@ pub struct CategorizedTx {
     pub splits: Vec<Split>,
 }
 
-fn build_categorized(conn: &Connection, r: &CategorizedTx, kind: EntryKind) -> Result<NewEntry> {
+pub(crate) fn build_categorized(
+    conn: &Connection,
+    r: &CategorizedTx,
+    kind: EntryKind,
+) -> Result<NewEntry> {
     let (want, account_gets_debit) = match kind {
         EntryKind::Expense => (AccountKind::Expense, false),
         EntryKind::Income => (AccountKind::Income, true),
@@ -156,7 +160,7 @@ pub struct TransferTx {
     pub amount: Money,
 }
 
-fn build_transfer(conn: &Connection, r: &TransferTx) -> Result<NewEntry> {
+pub(crate) fn build_transfer(conn: &Connection, r: &TransferTx) -> Result<NewEntry> {
     if r.from_account == r.to_account {
         return invalid("choose two different accounts");
     }

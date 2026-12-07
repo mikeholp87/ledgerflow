@@ -9,11 +9,18 @@ pub struct Migration {
 }
 
 /// Forward-only, append-only list. Never edit an applied migration.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "core",
-    sql: include_str!("../migrations/0001_core.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "core",
+        sql: include_str!("../migrations/0001_core.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "planning",
+        sql: include_str!("../migrations/0002_planning.sql"),
+    },
+];
 
 pub fn latest_version(list: &[Migration]) -> i64 {
     list.iter().map(|m| m.version).max().unwrap_or(0)

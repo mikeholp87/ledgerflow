@@ -173,7 +173,7 @@ fn backup_restore_roundtrip_and_tamper_detection() {
         .unwrap();
     let bk = d.path().join("backups").join("b1.lfbackup");
     let info = v.create_backup(&bk).unwrap();
-    assert_eq!(info.manifest.schema_version, 1);
+    assert_eq!(info.manifest.schema_version, 2);
     assert!(
         matches!(v.create_backup(&bk), Err(DbError::AlreadyExists(_))),
         "never overwrite a backup"
@@ -227,26 +227,27 @@ fn backup_restore_roundtrip_and_tamper_detection() {
 }
 
 const M2_OK: Migration = Migration {
-    version: 2,
+    version: 3,
     name: "add_col",
     sql: "ALTER TABLE tags ADD COLUMN note TEXT NOT NULL DEFAULT '';",
 };
 const M2_BAD: Migration = Migration {
-    version: 2,
+    version: 3,
     name: "bad",
     sql: "ALTER TABLE tags ADD COLUMN ok TEXT; ALTER TABLE nonexistent ADD COLUMN x TEXT;",
 };
 
 fn with_m1(extra: Migration) -> Vec<Migration> {
-    let m1 = &crate::migrate::MIGRATIONS[0];
-    vec![
-        Migration {
-            version: m1.version,
-            name: m1.name,
-            sql: m1.sql,
-        },
-        extra,
-    ]
+    let mut v: Vec<Migration> = crate::migrate::MIGRATIONS
+        .iter()
+        .map(|m| Migration {
+            version: m.version,
+            name: m.name,
+            sql: m.sql,
+        })
+        .collect();
+    v.push(extra);
+    v
 }
 
 #[test]
@@ -260,7 +261,7 @@ fn migration_makes_backup_first_then_applies() {
         .execute("INSERT INTO tags (name, note) VALUES ('a','n')", [])
         .unwrap();
     let mut b = p.as_os_str().to_owned();
-    b.push(".pre-migration-v1.lfbackup");
+    b.push(".pre-migration-v2.lfbackup");
     assert!(PathBuf::from(b).exists(), "pre-migration backup must exist");
 }
 
@@ -274,7 +275,7 @@ fn failed_migration_leaves_db_untouched() {
     let v = Vault::open(&p, &pw("correct horse battery")).unwrap();
     // partial ALTER rolled back; DB still at v1 and usable
     assert!(v.conn().prepare("SELECT ok FROM tags").is_err());
-    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 1);
+    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 2);
 }
 
 #[test]
@@ -287,7 +288,7 @@ fn newer_schema_and_tampered_migration_refused() {
     drop(Vault::open_with(&p, &pw("correct horse battery"), &list2).unwrap());
     assert!(matches!(
         Vault::open(&p, &pw("correct horse battery")),
-        Err(DbError::NewerSchema { db: 2, app: 1 })
+        Err(DbError::NewerSchema { db: 3, app: 2 })
     ));
     // tampered v1 text
     let tampered = vec![
@@ -298,6 +299,11 @@ fn newer_schema_and_tampered_migration_refused() {
         },
         Migration {
             version: 2,
+            name: "planning",
+            sql: crate::migrate::MIGRATIONS[1].sql,
+        },
+        Migration {
+            version: 3,
             name: "add_col",
             sql: M2_OK.sql,
         },

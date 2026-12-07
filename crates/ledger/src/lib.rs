@@ -5,10 +5,13 @@
 
 pub mod accounts;
 pub mod balances;
+pub mod budget;
+pub mod dateutil;
 pub mod demo;
 mod error;
 pub mod journal;
 pub mod rates;
+pub mod recurring;
 pub mod register;
 pub mod tx;
 mod types;
