@@ -6,8 +6,8 @@ use crate::state::AppState;
 use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
 use ledger::{
-    accounts, balances, budget, forecast, goals, import, journal, loans, rates, reconcile,
-    recurring, register, reports, rules, tx, valuation, xlsx,
+    accounts, balances, budget, forecast, goals, import, investments, journal, loans, rates,
+    reconcile, recurring, register, reports, rules, tx, valuation, xlsx,
 };
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
@@ -1805,6 +1805,107 @@ pub async fn forecast_run(
     request: forecast::ForecastRequest,
 ) -> Res<forecast::Forecast> {
     run(&state, move |v| Ok(forecast::forecast(v.conn(), &request)?)).await
+}
+
+// ------------------------------------------------------------- investments
+
+#[tauri::command]
+pub async fn securities_list(state: S<'_>) -> Res<Vec<investments::Security>> {
+    run(&state, |v| Ok(investments::list_securities(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn security_create(
+    state: S<'_>,
+    symbol: String,
+    name: String,
+    currency: String,
+    kind: String,
+) -> Res<i64> {
+    let cur = self::currency(&currency)?;
+    run(&state, move |v| {
+        Ok(investments::create_security(
+            v.conn(),
+            &symbol,
+            &name,
+            cur,
+            &kind,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn price_set(state: S<'_>, security_id: i64, date: String, price: String) -> Res<()> {
+    run(&state, move |v| {
+        Ok(investments::set_price(
+            v.conn(),
+            security_id,
+            &date,
+            &price,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn prices_list(state: S<'_>, security_id: i64) -> Res<Vec<investments::PricePoint>> {
+    run(&state, move |v| {
+        Ok(investments::list_prices(v.conn(), security_id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invest_buy(
+    state: S<'_>,
+    request: investments::TradeRequest,
+) -> Res<investments::TradeResult> {
+    run(&state, move |v| {
+        Ok(investments::buy(v.conn_mut(), &request)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invest_sell(
+    state: S<'_>,
+    request: investments::TradeRequest,
+) -> Res<investments::TradeResult> {
+    run(&state, move |v| {
+        Ok(investments::sell(v.conn_mut(), &request)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invest_void(state: S<'_>, txn_id: i64, reason: String) -> Res<()> {
+    run(&state, move |v| {
+        Ok(investments::void_last_trade(v.conn_mut(), txn_id, &reason)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn portfolio(state: S<'_>, as_of: String) -> Res<investments::Portfolio> {
+    run(&state, move |v| {
+        Ok(investments::portfolio(v.conn(), &as_of)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invest_trades(state: S<'_>, holding_id: Option<i64>) -> Res<Vec<investments::Trade>> {
+    run(&state, move |v| {
+        Ok(investments::trades(v.conn(), holding_id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invest_lots(state: S<'_>, holding_id: i64) -> Res<Vec<investments::LotRow>> {
+    run(&state, move |v| {
+        Ok(investments::lots(v.conn(), holding_id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invest_mark(state: S<'_>, as_of: String) -> Res<Vec<investments::MarkResult>> {
+    run(&state, move |v| {
+        Ok(investments::mark_to_market(v.conn_mut(), &as_of)?)
+    })
+    .await
 }
 
 // ----------------------------------------------------------------- backups

@@ -133,6 +133,17 @@ macro_rules! handler {
             crate::commands::valuation_void,
             crate::commands::net_worth_history,
             crate::commands::forecast_run,
+            crate::commands::securities_list,
+            crate::commands::security_create,
+            crate::commands::price_set,
+            crate::commands::prices_list,
+            crate::commands::invest_buy,
+            crate::commands::invest_sell,
+            crate::commands::invest_void,
+            crate::commands::portfolio,
+            crate::commands::invest_trades,
+            crate::commands::invest_lots,
+            crate::commands::invest_mark,
         ]
     };
 }

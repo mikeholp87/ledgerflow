@@ -730,3 +730,118 @@ fn ledger_future(d: &str) -> String {
         date.day()
     )
 }
+
+#[test]
+fn phase4_investment_commands_round_trip_with_the_typescript_argument_names() {
+    let h = harness();
+    let u = h.ok("demo_open", json!({}));
+    let cur = u["workspace"]["reporting_currency"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let t = today();
+    let m = |minor: i64| json!({"currency": cur, "minor": minor.to_string()});
+    let n = |v: &Value| v["minor"].as_str().unwrap().parse::<i64>().unwrap();
+
+    let b = h
+        .ok("account_create", json!({"account": {"name": "IPC Brokerage", "kind": "asset", "subtype": "brokerage", "currency": cur,
+            "institution": "", "masked_number": "", "credit_limit": null, "interest_rate": null, "notes": "", "icon": "", "color": "",
+            "group_name": "", "include_in_budget": false, "include_in_networth": true, "opening_balance": m(1_000_000), "opening_date": "2000-01-01"}}))
+        .as_i64()
+        .unwrap();
+    let sec = h
+        .ok(
+            "security_create",
+            json!({"symbol": "ipc", "name": "IPC Corp", "currency": cur, "kind": "stock"}),
+        )
+        .as_i64()
+        .unwrap();
+    assert_eq!(
+        h.call(
+            "security_create",
+            json!({"symbol": "IPC", "name": "", "currency": cur, "kind": "stock"})
+        )
+        .unwrap_err()["code"],
+        "validation"
+    );
+    assert_eq!(
+        h.ok("securities_list", json!({}))
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| s["symbol"] == "IPC")
+            .count(),
+        1
+    );
+
+    let req = |q: &str, p: &str, date: &str, fee: i64| json!({"request": {"brokerage_account_id": b, "security_id": sec, "date": date, "quantity": q, "price": p, "fee": m(fee), "note": ""}});
+    let buy = h.ok("invest_buy", req("10", "100.00", "2020-01-02", 0));
+    assert_eq!(n(&buy["cash"]), 100_000);
+    h.ok(
+        "price_set",
+        json!({"securityId": sec, "date": t, "price": "120.00"}),
+    );
+    assert_eq!(
+        h.ok("prices_list", json!({"securityId": sec}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        h.call("invest_buy", req("1e3", "1", "2020-01-03", 0))
+            .unwrap_err()["code"],
+        "validation",
+        "strict number parsing"
+    );
+
+    let pf = h.ok("portfolio", json!({"asOf": t}));
+    let pos = pf["positions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["symbol"] == "IPC")
+        .unwrap()
+        .clone();
+    assert_eq!(n(&pos["market_value"]), 120_000);
+    assert_eq!(pos["unrealized_pct"], "20.0");
+    let hid = pos["holding_id"].as_i64().unwrap();
+    assert_eq!(
+        h.ok("invest_lots", json!({"holdingId": hid}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let marks = h.ok("invest_mark", json!({"asOf": t}));
+    assert_eq!(marks.as_array().unwrap().len(), 1);
+    assert_eq!(
+        h.ok("invest_mark", json!({"asOf": t}))
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    let sell = h.ok("invest_sell", req("4", "130.00", &t, 100));
+    assert_eq!(n(&sell["realized_gain"]), 52_000 - 100 - 40_000);
+    let trades = h.ok("invest_trades", json!({"holdingId": hid}));
+    assert_eq!(trades.as_array().unwrap().len(), 2);
+    let sell_id = sell["txn_id"].as_i64().unwrap();
+    assert_eq!(
+        h.call("invest_void", json!({"txnId": sell_id, "reason": " "}))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    h.ok("invest_void", json!({"txnId": sell_id, "reason": "test"}));
+    assert_eq!(
+        h.ok("invest_trades", json!({"holdingId": null}))
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|x| x["voided"] == true)
+            .count(),
+        1
+    );
+    assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
+}

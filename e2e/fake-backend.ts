@@ -186,6 +186,35 @@ export function installFakeBackend() {
       }
     },
   })
+  // ---- Phase 4 fakes: investments
+  let secList: FRow[] = [{ id: 1, symbol: 'AAPL', name: 'Apple', currency: 'USD', kind: 'stock' }]
+  let tradeList: FRow[] = []
+  let heldQty = 0
+  let refreshed = false
+  const position = (): FRow => ({ holding_id: 1, brokerage_account_id: 1, brokerage_name: 'Checking', holding_account_id: 9, security_id: 1, symbol: 'AAPL', name: 'Apple', kind: 'stock', currency: 'USD', quantity: String(heldQty), cost_basis: m(heldQty * 15000), price: '170.00', price_date: '2020-01-01', market_value: m(heldQty * 17000), unrealized: m(heldQty * 2000), unrealized_pct: '13.3', book_value: m(refreshed ? heldQty * 17000 : heldQty * 15000), needs_refresh: !refreshed, realized: m(0), closed: heldQty === 0 })
+  Object.assign(handlers, {
+    securities_list: () => secList,
+    security_create: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (secList.some((s) => s.symbol === String(a.symbol).toUpperCase())) return Promise.reject({ code: 'validation', message: `${String(a.symbol).toUpperCase()} already exists` })
+      secList = [...secList, { id: secList.length + 1, symbol: String(a.symbol).toUpperCase(), name: a.name, currency: a.currency, kind: a.kind }]; return secList.length
+    },
+    price_set: () => null, prices_list: () => [{ date: '2020-01-01', price: '170.00' }],
+    invest_buy: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      heldQty += Number(a.request.quantity); refreshed = false
+      tradeList = [{ id: tradeList.length + 1, holding_id: 1, symbol: 'AAPL', brokerage_name: 'Checking', kind: 'buy', date: a.request.date, quantity: a.request.quantity, price: a.request.price, fee: a.request.fee, gross: m(Math.round(Number(a.request.quantity) * Number(a.request.price) * 100)), entry_id: 1, note: '', voided: false, realized_gain: null }, ...tradeList]
+      return { txn_id: tradeList.length, entry_id: 1, gross: m(15000), cash: m(15000), realized_gain: null }
+    },
+    invest_sell: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (Number(a.request.quantity) > heldQty) return Promise.reject({ code: 'validation', message: `you hold ${heldQty} AAPL but are selling ${a.request.quantity}` })
+      heldQty -= Number(a.request.quantity)
+      tradeList = [{ id: tradeList.length + 1, holding_id: 1, symbol: 'AAPL', brokerage_name: 'Checking', kind: 'sell', date: a.request.date, quantity: a.request.quantity, price: a.request.price, fee: a.request.fee, gross: m(0), entry_id: 2, note: '', voided: false, realized_gain: m(2500) }, ...tradeList]
+      return { txn_id: tradeList.length, entry_id: 2, gross: m(17000), cash: m(17000), realized_gain: m(2500) }
+    },
+    invest_void: (a: Record<string, any>) => { const t = tradeList.find((x) => x.id === a.txnId)!; t.voided = true; return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    portfolio: () => ({ as_of: '2020-01-02', positions: heldQty > 0 || tradeList.length ? [position()] : [], totals: heldQty > 0 ? [{ currency: 'USD', cost_basis: m(heldQty * 15000), market_value: m(heldQty * 17000), unrealized: m(heldQty * 2000), realized: m(0), unpriced: 0 }] : [], allocation: heldQty > 0 ? [{ kind: 'stock', currency: 'USD', value: m(heldQty * 17000), pct: '100.0' }] : [], realized_by_year: [] }),
+    invest_trades: () => tradeList,
+    invest_mark: () => { const r = heldQty > 0 && !refreshed ? [{ symbol: 'AAPL', holding_account_id: 9, from: m(heldQty * 15000), to: m(heldQty * 17000) }] : []; refreshed = true; return r },
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

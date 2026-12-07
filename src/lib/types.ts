@@ -303,3 +303,27 @@ export interface Forecast {
   months: { month: string; inflow: Money; outflow: Money; ending_balance: Money }[]
   lowest: ForecastMark; first_below_minimum: ForecastMark | null; warnings: string[]; assumptions: string[]
 }
+
+// ------------------------------------------------------------------ Phase 4: investments
+export type SecurityKind = 'stock' | 'etf' | 'fund' | 'bond' | 'crypto' | 'other'
+export interface Security { id: number; symbol: string; name: string; currency: string; kind: SecurityKind }
+export interface PricePoint { date: string; price: string }
+export interface TradeRequest { brokerage_account_id: number; security_id: number; date: string; quantity: string; price: string; fee: Money | null; note: string }
+export interface TradeResult { txn_id: number; entry_id: number; gross: Money; cash: Money; realized_gain: Money | null }
+export interface Position {
+  holding_id: number; brokerage_account_id: number; brokerage_name: string; holding_account_id: number; security_id: number
+  symbol: string; name: string; kind: string; currency: string; quantity: string; cost_basis: Money; price: string | null
+  price_date: string | null; market_value: Money | null; unrealized: Money | null; unrealized_pct: string | null
+  book_value: Money; needs_refresh: boolean; realized: Money; closed: boolean
+}
+export interface Portfolio {
+  as_of: string; positions: Position[]
+  totals: { currency: string; cost_basis: Money; market_value: Money; unrealized: Money; realized: Money; unpriced: number }[]
+  allocation: { kind: string; currency: string; value: Money; pct: string }[]
+  realized_by_year: { year: string; realized: Money }[]
+}
+export interface Trade {
+  id: number; holding_id: number; symbol: string; brokerage_name: string; kind: 'buy' | 'sell'; date: string; quantity: string
+  price: string; fee: Money; gross: Money; entry_id: number; note: string; voided: boolean; realized_gain: Money | null
+}
+export interface MarkResult { symbol: string; holding_account_id: number; from: Money; to: Money }

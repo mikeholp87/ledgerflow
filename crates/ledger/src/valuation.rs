@@ -70,7 +70,7 @@ pub struct Valuation {
     pub voided: bool,
 }
 
-fn balance_on(conn: &Connection, account: AccountId, date: &str) -> Result<i64> {
+pub(crate) fn balance_on(conn: &Connection, account: AccountId, date: &str) -> Result<i64> {
     Ok(conn.query_row(
         "SELECT COALESCE(SUM(amount_minor), 0) FROM postings WHERE account_id = ?1 AND entry_date <= ?2",
         params![account, date],

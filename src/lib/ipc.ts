@@ -163,4 +163,15 @@ export const api = {
   netWorthHistory: (endDate: string, months: number) => call<T.NetWorthHistory>('net_worth_history', { endDate, months }),
   // forecast
   forecast: (request: T.ForecastRequest) => call<T.Forecast>('forecast_run', { request }),
+  // investments
+  securities: () => call<T.Security[]>('securities_list'),
+  securityCreate: (symbol: string, name: string, currency: string, kind: T.SecurityKind) => call<number>('security_create', { symbol, name, currency, kind }),
+  priceSet: (securityId: number, date: string, price: string) => call<void>('price_set', { securityId, date, price }),
+  prices: (securityId: number) => call<T.PricePoint[]>('prices_list', { securityId }),
+  investBuy: (request: T.TradeRequest) => call<T.TradeResult>('invest_buy', { request }),
+  investSell: (request: T.TradeRequest) => call<T.TradeResult>('invest_sell', { request }),
+  investVoid: (txnId: number, reason: string) => call<void>('invest_void', { txnId, reason }),
+  portfolio: (asOf: string) => call<T.Portfolio>('portfolio', { asOf }),
+  investTrades: (holdingId: number | null) => call<T.Trade[]>('invest_trades', { holdingId }),
+  investMark: (asOf: string) => call<T.MarkResult[]>('invest_mark', { asOf }),
 }

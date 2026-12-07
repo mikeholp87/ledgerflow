@@ -24,6 +24,7 @@ export function CommandPalette() {
     { id: 'rec', label: 'Go to Reconciliation', run: () => go('reconcile') },
     { id: 'rep', label: 'Go to Reports', run: () => go('reports') },
     { id: 'fc', label: 'Go to Cash Flow Forecast', run: () => go('forecast') },
+    { id: 'inv', label: 'Go to Investments', run: () => go('invest') },
     { id: 'nw', label: 'Go to Net Worth and Assets', run: () => go('networth') },
     { id: 'debt', label: 'Go to Debt and Loans', run: () => go('debt') },
     { id: 'imp', label: 'Import statements', run: () => go('import') },

@@ -12,6 +12,7 @@ mod error;
 pub mod forecast;
 pub mod goals;
 pub mod import;
+pub mod investments;
 pub mod journal;
 pub mod loans;
 pub mod rates;
