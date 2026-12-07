@@ -89,12 +89,30 @@ pub(crate) fn restrict_permissions(path: &Path) {
 #[cfg(not(unix))]
 pub(crate) fn restrict_permissions(_path: &Path) {}
 
+/// SQLCipher sets up its crypto provider lazily on the first keyed connection. When several
+/// threads make their *first* keyed connection at the same moment (for example a test suite,
+/// or the app opening a vault while a backup verifies another), that set-up can race and fail
+/// with "PRAGMA key requires a key of one or more characters". Doing it once, up front, on a
+/// throwaway in-memory connection removes the race; later connections are fully concurrent.
+fn init_crypto_once() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        if let Ok(c) = Connection::open_in_memory() {
+            let _ = c.pragma_update(None, "key", "ledgerflow crypto warm-up");
+            let _ = c.query_row("SELECT count(*) FROM sqlite_master", [], |r| {
+                r.get::<_, i64>(0)
+            });
+        }
+    });
+}
+
 /// Opens + keys a connection and applies the safety pragmas.
 pub(crate) fn open_connection(path: &Path, pass: &Passphrase, create: bool) -> Result<Connection> {
     let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE;
     if create {
         flags |= OpenFlags::SQLITE_OPEN_CREATE;
     }
+    init_crypto_once();
     let conn = Connection::open_with_flags(path, flags)?;
     conn.pragma_update(None, "key", pass.as_str())?;
     // Reading the schema forces key verification.
@@ -242,6 +260,7 @@ impl Vault {
         let _ = self
             .conn
             .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        init_crypto_once();
         let check = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         check.pragma_update(None, "key", new.as_str())?;
         check
