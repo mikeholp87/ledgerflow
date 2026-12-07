@@ -651,3 +651,82 @@ fn phase4_valuation_and_net_worth_history_commands_round_trip() {
     );
     assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
 }
+
+#[test]
+fn phase4_forecast_command_round_trips() {
+    let h = harness();
+    let u = h.ok("demo_open", json!({}));
+    let cur = u["workspace"]["reporting_currency"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let t = today();
+    let m = |minor: i64| json!({"currency": cur, "minor": minor.to_string()});
+    let req = |horizon: i64, baseline: Value| {
+        json!({"request": {"today": t, "horizon_days": horizon, "currency": cur,
+        "accounts": [], "baseline": baseline, "minimum_balance": null, "one_offs": [], "include_loans": true}})
+    };
+
+    let f = h.ok(
+        "forecast_run",
+        req(90, json!({"kind": "average", "lookback_months": 3})),
+    );
+    assert_eq!(f["days"].as_array().unwrap().len(), 91);
+    let n = |v: &Value| v["minor"].as_str().unwrap().parse::<i64>().unwrap();
+    assert_eq!(
+        n(&f["ending_balance"]),
+        n(&f["starting_balance"]) + n(&f["total_in"]) - n(&f["total_out"]),
+        "ending = start + in - out"
+    );
+    assert!(f["assumptions"].as_array().unwrap().len() >= 4);
+    assert!(f["lowest"]["date"].is_string());
+
+    let fixed = h.ok(
+        "forecast_run",
+        req(30, json!({"kind": "fixed", "monthly": m(30_000)})),
+    );
+    assert_eq!(n(&fixed["baseline_total"]), 360_000 * 30 / 365);
+    // one-off items must fall inside the period; bad input is a validation error
+    let e = h.call(
+        "forecast_run",
+        json!({"request": {"today": t, "horizon_days": 30, "currency": cur, "accounts": [],
+        "baseline": {"kind": "none"}, "minimum_balance": null, "include_loans": false,
+        "one_offs": [{"date": "2999-01-01", "label": "too far", "amount": m(-5)}]}}),
+    );
+    assert_eq!(e.unwrap_err()["code"], "validation");
+    assert_eq!(
+        h.call("forecast_run", req(0, json!({"kind": "none"})))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    assert_eq!(
+        h.call("forecast_run", req(5000, json!({"kind": "none"})))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    let ok = h.ok(
+        "forecast_run",
+        json!({"request": {"today": t, "horizon_days": 30, "currency": cur, "accounts": [],
+        "baseline": {"kind": "none"}, "minimum_balance": m(1), "include_loans": false,
+        "one_offs": [{"date": ledger_future(&t), "label": "gift", "amount": m(-5_000)}]}}),
+    );
+    assert!(ok["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["source"] == "one_off"));
+    assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
+}
+
+/// A date a few days after `d` (UTC test helper).
+fn ledger_future(d: &str) -> String {
+    let date = time::Date::parse(d, time::macros::format_description!("[year]-[month]-[day]"))
+        .unwrap()
+        + time::Duration::days(5);
+    format!(
+        "{:04}-{:02}-{:02}",
+        date.year(),
+        u8::from(date.month()),
+        date.day()
+    )
+}

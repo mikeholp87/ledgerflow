@@ -161,4 +161,6 @@ export const api = {
   valuationRecord: (accountId: number, date: string, value: T.Money, note: string) => call<T.Valuation>('valuation_record', { accountId, date, value, note }),
   valuationVoid: (valuationId: number, reason: string) => call<void>('valuation_void', { valuationId, reason }),
   netWorthHistory: (endDate: string, months: number) => call<T.NetWorthHistory>('net_worth_history', { endDate, months }),
+  // forecast
+  forecast: (request: T.ForecastRequest) => call<T.Forecast>('forecast_run', { request }),
 }

@@ -344,7 +344,7 @@ pub fn set_status(conn: &Connection, id: i64, status: &str, today: &str) -> Resu
     Ok(())
 }
 
-fn price_on(conn: &Connection, s: &Schedule, due: &str) -> Result<i64> {
+pub(crate) fn price_on(conn: &Connection, s: &Schedule, due: &str) -> Result<i64> {
     let p: Option<i64> = conn
         .query_row("SELECT amount_minor FROM schedule_price_changes WHERE schedule_id = ?1 AND effective_date <= ?2 ORDER BY effective_date DESC LIMIT 1", params![s.id, due], |r| r.get(0))
         .optional()?;

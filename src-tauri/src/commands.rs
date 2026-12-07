@@ -6,8 +6,8 @@ use crate::state::AppState;
 use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
 use ledger::{
-    accounts, balances, budget, goals, import, journal, loans, rates, reconcile, recurring,
-    register, reports, rules, tx, valuation, xlsx,
+    accounts, balances, budget, forecast, goals, import, journal, loans, rates, reconcile,
+    recurring, register, reports, rules, tx, valuation, xlsx,
 };
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
@@ -1795,6 +1795,16 @@ pub async fn net_worth_history(
         )?)
     })
     .await
+}
+
+// --------------------------------------------------------------- forecast
+
+#[tauri::command]
+pub async fn forecast_run(
+    state: S<'_>,
+    request: forecast::ForecastRequest,
+) -> Res<forecast::Forecast> {
+    run(&state, move |v| Ok(forecast::forecast(v.conn(), &request)?)).await
 }
 
 // ----------------------------------------------------------------- backups

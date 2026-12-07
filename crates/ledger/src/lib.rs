@@ -9,6 +9,7 @@ pub mod budget;
 pub mod dateutil;
 pub mod demo;
 mod error;
+pub mod forecast;
 pub mod goals;
 pub mod import;
 pub mod journal;

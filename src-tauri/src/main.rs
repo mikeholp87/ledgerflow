@@ -132,6 +132,7 @@ macro_rules! handler {
             crate::commands::valuation_record,
             crate::commands::valuation_void,
             crate::commands::net_worth_history,
+            crate::commands::forecast_run,
         ]
     };
 }

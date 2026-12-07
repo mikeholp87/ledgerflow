@@ -168,6 +168,24 @@ export function installFakeBackend() {
       points: Array.from({ length: a.months > 12 ? 12 : a.months }, (_, i) => { const prop = i === 11 ? houseValue : 30000000; return { month: `2026-${String(i + 1).padStart(2, '0')}`, assets: m(prop + 1000000 + i * 10000), liabilities_owed: m(500000), net_worth: m(prop + 500000 + i * 10000), groups: [m(1000000 + i * 10000), zero, m(prop), m(500000)] } }),
     }),
   })
+  // ---- Phase 4 fakes: forecast
+  Object.assign(handlers, {
+    forecast_run: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const r = a.request
+      const dip = r.one_offs.length > 0 || (r.minimum_balance && Number(r.minimum_balance.minor) > 100000)
+      const days = Array.from({ length: 31 }, (_, i) => ({ date: `2027-01-${String(i + 1).padStart(2, '0')}`, balance: m(dip && i > 10 ? -20000 : 150000 - i * 1000) }))
+      return {
+        currency: 'USD', start_date: '2027-01-01', end_date: '2027-01-31', accounts: [1], starting_balance: m(150000), ending_balance: m(dip ? -20000 : 120000), total_in: m(500000), total_out: m(530000 + (dip ? 140000 : 0)),
+        baseline_total: r.baseline.kind === 'none' ? m(0) : m(90000), baseline_monthly: m(90000), days,
+        events: [{ date: '2027-01-05', label: 'Payroll', amount: m(500000), source: 'schedule', estimated: false }, { date: '2027-01-10', label: 'Rent', amount: m(-145000), source: 'schedule', estimated: false }, ...r.one_offs.map((o: Record<string, any>) => ({ ...o, source: 'one_off', estimated: false }))], // eslint-disable-line @typescript-eslint/no-explicit-any
+        months: [{ month: '2027-01', inflow: m(500000), outflow: m(530000), ending_balance: m(dip ? -20000 : 120000) }],
+        lowest: { date: dip ? '2027-01-12' : '2027-01-31', balance: m(dip ? -20000 : 120000) },
+        first_below_minimum: dip ? { date: '2027-01-12', balance: m(-20000) } : null,
+        warnings: r.baseline.kind === 'none' ? ['no recurring schedules or future transactions exist, so the forecast only reflects the baseline'] : [],
+        assumptions: ['Starts from today\'s ledger balance of the selected cash accounts.', 'Income is only counted when it is scheduled.'],
+      }
+    },
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

@@ -119,3 +119,47 @@ test('net worth page passes axe in both themes', async ({ page }) => {
     expect(r.violations.flatMap((v) => v.nodes.map((x) => `networth/${scheme}: ${v.id} ${x.target.join(' ')}`)), scheme).toEqual([])
   }
 })
+
+test('forecast: shows the projection, warns about a shortfall, and explains its assumptions', async ({ page }) => {
+  await nav(page, 'Cash Flow Forecast').click()
+  await expect(page.getByText(/not a prediction/)).toBeVisible()
+  await expect(page.getByRole('img', { name: /Projected cash/ })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Forecast by month' })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Forecast items' }).getByText('Payroll')).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Shortfall' })).toHaveCount(0)
+  // a big one-off purchase creates a visible shortfall
+  await page.getByLabel('What', { exact: true }).fill('New laptop')
+  await page.getByLabel(/Amount \(negative/).fill('-1400.00')
+  await page.getByRole('button', { name: 'Add' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Shortfall' })).toContainText('2027-01-12')
+  await expect(page.getByRole('table', { name: 'Forecast items' }).getByText('New laptop')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove New laptop' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Shortfall' })).toHaveCount(0)
+  await page.getByText('How this is calculated').click()
+  await expect(page.getByText(/Income is only counted when it is scheduled/)).toBeVisible()
+})
+
+test('forecast: invalid inputs are explained instead of silently ignored', async ({ page }) => {
+  await nav(page, 'Cash Flow Forecast').click()
+  await page.getByLabel('Everyday spending').selectOption('fixed')
+  await expect(page.getByText('Enter the monthly amount, like 1500.00.')).toBeVisible()
+  await page.getByLabel(/Per month/).fill('1500')
+  await expect(page.getByText('Enter the monthly amount, like 1500.00.')).toHaveCount(0)
+  await page.getByLabel('Warn me below').fill('abc')
+  await expect(page.getByText('Minimum balance must be an amount like 500.00.')).toBeVisible()
+  await page.getByLabel('Warn me below').fill('')
+  await page.getByLabel('Everyday spending').selectOption('none')
+  await expect(page.getByRole('note').filter({ hasText: 'only reflects the baseline' })).toBeVisible()
+})
+
+test('forecast page passes axe in both themes', async ({ page }) => {
+  test.setTimeout(120_000)
+  await nav(page, 'Cash Flow Forecast').click()
+  await expect(page.getByRole('table', { name: 'Forecast items' })).toBeVisible()
+  for (const scheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.waitForTimeout(400)
+    const r = await new AxeBuilder({ page }).analyze()
+    expect(r.violations.flatMap((v) => v.nodes.map((x) => `forecast/${scheme}: ${v.id} ${x.target.join(' ')}`)), scheme).toEqual([])
+  }
+})

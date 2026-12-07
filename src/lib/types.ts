@@ -286,3 +286,20 @@ export interface Valuation { id: number; account_id: number; date: string; value
 export interface AssetRow { account_id: number; name: string; subtype: string; balance: Money; last_valuation_date: string | null; last_value: Money | null }
 export interface NwPoint { month: string; assets: Money; liabilities_owed: Money; net_worth: Money; groups: Money[] }
 export interface NetWorthHistory { groups: string[]; points: NwPoint[]; missing_rates: string[] }
+
+// ------------------------------------------------------------------ Phase 4: forecast
+export type ForecastBaseline = { kind: 'none' } | { kind: 'average'; lookback_months: number } | { kind: 'fixed'; monthly: Money }
+export interface OneOff { date: string; label: string; amount: Money }
+export interface ForecastRequest {
+  today: string; horizon_days: number; currency: string; accounts: number[]; baseline: ForecastBaseline
+  minimum_balance: Money | null; one_offs: OneOff[]; include_loans: boolean
+}
+export interface ForecastEvent { date: string; label: string; amount: Money; source: 'recorded' | 'overdue' | 'schedule' | 'loan' | 'one_off'; estimated: boolean }
+export interface ForecastMark { date: string; balance: Money }
+export interface Forecast {
+  currency: string; start_date: string; end_date: string; accounts: number[]; starting_balance: Money; ending_balance: Money
+  total_in: Money; total_out: Money; baseline_total: Money; baseline_monthly: Money
+  days: { date: string; balance: Money }[]; events: ForecastEvent[]
+  months: { month: string; inflow: Money; outflow: Money; ending_balance: Money }[]
+  lowest: ForecastMark; first_below_minimum: ForecastMark | null; warnings: string[]; assumptions: string[]
+}
