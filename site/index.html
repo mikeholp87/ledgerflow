@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerFlow: offline double-entry bookkeeping and budgeting software</title>
+<meta name="description" content="LedgerFlow is free, open source budgeting and double-entry bookkeeping software for Linux. Encrypted offline vault, no account, no telemetry. Early development.">
+<link rel="canonical" href="https://mikeholp87.github.io/ledgerflow/">
+<link rel="icon" href="assets/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LedgerFlow: offline double-entry bookkeeping and budgeting">
+<meta property="og:description" content="Private, offline-first personal and small-business finance for Linux. Encrypted vault, real double-entry ledger, no account and no telemetry. Early development.">
+<meta property="og:url" content="https://mikeholp87.github.io/ledgerflow/">
+<meta property="og:image" content="https://mikeholp87.github.io/ledgerflow/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LedgerFlow: offline double-entry bookkeeping and budgeting software">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "LedgerFlow",
+  "description": "Private, offline-first personal and small-business finance software with a double-entry ledger, budgets, bills, goals, reconciliation and reports. Encrypted local vault, no account, no telemetry.",
+  "applicationCategory": "FinanceApplication",
+  "operatingSystem": "Linux",
+  "softwareVersion": "0.2.0 (unreleased)",
+  "license": "https://opensource.org/license/mit",
+  "isAccessibleForFree": true,
+  "url": "https://mikeholp87.github.io/ledgerflow/",
+  "codeRepository": "https://github.com/mikeholp87/ledgerflow",
+  "programmingLanguage": ["Rust", "TypeScript"],
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "author": {"@type": "Person", "name": "Mike Holp", "url": "https://github.com/mikeholp87"}
+}
+</script>
+<style>
+  :root { --bg:#fafafa; --fg:#1c1c22; --muted:#585866; --card:#fff; --line:#e3e3ea; --accent:#1f6f5c; --warn:#fff6e0; --warnline:#e8c766; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --fg:#ececf1; --muted:#a3a3b2; --card:#1c1f25; --line:#2c303a; --accent:#5cc9a7; --warn:#2a2412; --warnline:#8a6d1c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui,sans-serif; }
+  main, header > div, footer > div { max-width:52rem; margin:0 auto; padding:0 1rem; }
+  header { padding:3rem 0 1.5rem; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:.5rem 0 1rem; }
+  h2 { font-size:1.4rem; margin:2.5rem 0 .75rem; }
+  p, li { max-width:46rem; }
+  a { color:var(--accent); }
+  .eyebrow { display:flex; align-items:center; gap:.6rem; color:var(--muted); font-weight:600; }
+  .eyebrow img { width:2rem; height:2rem; border-radius:.4rem; }
+  .lead { font-size:1.15rem; color:var(--muted); }
+  .status { background:var(--warn); border:1px solid var(--warnline); border-radius:10px; padding:.9rem 1.1rem; margin:1.5rem 0; }
+  .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1.5rem 0; }
+  .button { display:inline-block; padding:.6rem 1.1rem; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; text-decoration:none; }
+  @media (prefers-color-scheme: dark) { .button { color:#08130f; } }
+  .button.alt { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem; }
+  .card h3 { margin:.1rem 0 .4rem; font-size:1.05rem; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.9rem 1rem; overflow-x:auto; font-size:.9rem; }
+  code { font-family:ui-monospace,monospace; }
+  footer { border-top:1px solid var(--line); margin-top:3rem; padding:1.5rem 0 3rem; color:var(--muted); font-size:.95rem; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="eyebrow"><img src="assets/icon.png" alt="" width="32" height="32"> LedgerFlow</p>
+    <h1>Offline double-entry bookkeeping and budgeting software</h1>
+    <p class="lead">LedgerFlow is free, open source personal and small-business finance software for Linux. A real double-entry ledger sits underneath a friendly interface, and your data stays in an encrypted vault on your own computer. No account, no subscription, no telemetry.</p>
+    <div class="status" role="note"><strong>Early development.</strong> There is no installer yet. LedgerFlow is verified on Debian Linux only, the Windows build is untested, and the code has not had an independent security audit. Run it from source today.</div>
+    <div class="actions">
+      <a class="button" href="#run">Run it from source</a>
+      <a class="button alt" href="https://github.com/mikeholp87/ledgerflow">View on GitHub</a>
+    </div>
+  </div>
+</header>
+<main>
+  <h2>What works today</h2>
+  <div class="grid">
+    <div class="card"><h3>Double-entry ledger</h3><p>Accounts, categories, payees and tags. Income, split expenses, refunds, transfers, currency transfers with fees and loan payments. Edits keep a history, and voiding reverses an entry instead of deleting it.</p></div>
+    <div class="card"><h3>Budgets</h3><p>Category, zero-based, envelope, percentage, 50/30/20 and custom budgets, with rollovers, copy from the previous period and suggestions from your history.</p></div>
+    <div class="card"><h3>Bills, goals and reconciliation</h3><p>A bills and subscriptions calendar, savings goals with what-if projections, and bank reconciliation with an audited reopen.</p></div>
+    <div class="card"><h3>Reports</h3><p>Eight reports with drill-down and saved settings, exported to CSV or HTML. Charts come with table alternatives.</p></div>
+    <div class="card"><h3>Private by design</h3><p>An encrypted SQLCipher vault, passphrase change, auto-lock, and daily verified backups you can restore into a new vault.</p></div>
+    <div class="card"><h3>Fast on large books</h3><p>A register with running balances stays responsive on 100,000 or more transactions. Missing exchange rates are flagged, never guessed.</p></div>
+  </div>
+
+  <h2>Why double-entry bookkeeping for personal finance</h2>
+  <p>Most budgeting apps track a list of transactions. A double-entry ledger records every movement of money as equal debits and credits, so balances are derived from the entries and always add up. That is how accountants keep books, and it makes transfers, loans, refunds and multiple currencies reliable. LedgerFlow keeps that engine under a simple interface, so you can budget without learning accounting terms.</p>
+
+  <h2 id="privacy">Offline and private</h2>
+  <p>LedgerFlow is offline-first budgeting software. It has no sign-up, no cloud sync and no analytics. Your vault is a local encrypted file, and backups stay on your disk. Bank and statement imports are not built yet, so today you enter transactions yourself.</p>
+
+  <h2>Not built yet</h2>
+  <ul>
+    <li>Bank and statement imports (CSV, OFX, QFX, QIF), rules, invoices, forecasts and investments.</li>
+    <li>Installers for Linux and Windows, and a tested Windows build.</li>
+    <li>Undo and redo, bulk editing and saved searches.</li>
+  </ul>
+  <p>The full list is in the <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/ROADMAP.md">roadmap</a> and the <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/PROJECT_STATUS.md">project status</a>.</p>
+
+  <h2 id="run">Run it from source</h2>
+  <p>You need Rust, Node.js and pnpm. On Debian or Ubuntu, the setup script checks the prerequisites and installs nothing.</p>
+<pre><code>git clone https://github.com/mikeholp87/ledgerflow.git
+cd ledgerflow
+bash scripts/setup-debian.sh
+pnpm install
+pnpm tauri dev</code></pre>
+  <p>It includes a separate synthetic demo vault, so you can try the app without entering your own data.</p>
+
+  <h2>Questions</h2>
+  <h3>Is LedgerFlow free?</h3>
+  <p>Yes. It is open source under the MIT license, with no account or subscription.</p>
+  <h3>Does it work on Windows?</h3>
+  <p>It is designed for Linux and Windows, but only Debian Linux has been tested so far. A Windows setup script exists and has not been verified.</p>
+  <h3>Is it a replacement for YNAB or GnuCash?</h3>
+  <p>Not yet. It covers manual bookkeeping, budgeting, bills, goals, reconciliation and reports. Importing from your bank is the main missing piece.</p>
+  <h3>Is my data safe?</h3>
+  <p>Your data is encrypted at rest in a local vault and never leaves your computer. The code has not been independently audited, so read <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/SECURITY.md">the security notes</a> before relying on it for anything important.</p>
+</main>
+<footer>
+  <div>
+    <p>LedgerFlow is built by <a href="https://github.com/mikeholp87">Mike Holp</a> and released under the MIT license. <a href="https://mikeholp87.github.io/">More open source apps</a> · <a href="https://github.com/mikeholp87/ledgerflow/issues">Report an issue</a></p>
+  </div>
+</footer>
+</body>
+</html>
