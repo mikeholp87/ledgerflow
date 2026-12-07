@@ -1,0 +1,68 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Slate neutrals, emerald accent, blue info, amber warning, red negative. */
+:root {
+  --bg: #f8fafc;
+  --panel: #ffffff;
+  --panel-2: #f1f5f9;
+  --border: #e2e8f0;
+  --fg: #0f172a;
+  --fg-muted: #475569;
+  --accent: #047857;
+  --accent-fg: #ffffff;
+  --accent-soft: #d1fae5;
+  --info: #1d4ed8;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --row-h: 40px;
+  --font-scale: 1;
+}
+.dark {
+  --bg: #0b1220;
+  --panel: #111a2c;
+  --panel-2: #172238;
+  --border: #243049;
+  --fg: #e5eaf3;
+  --fg-muted: #94a3b8;
+  --accent: #34d399;
+  --accent-fg: #052e22;
+  --accent-soft: #064e3b;
+  --info: #60a5fa;
+  --warn: #fbbf24;
+  --warn-soft: #422006;
+  --danger: #f87171;
+  --danger-soft: #450a0a;
+}
+html[data-density='compact'] { --row-h: 30px; }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel2: var(--panel-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-accent: var(--accent);
+  --color-accentfg: var(--accent-fg);
+  --color-accentsoft: var(--accent-soft);
+  --color-info: var(--info);
+  --color-warn: var(--warn);
+  --color-warnsoft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-dangersoft: var(--danger-soft);
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans', 'Inter', Roboto, sans-serif;
+}
+
+html { font-size: calc(16px * var(--font-scale)); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); margin: 0; overflow: hidden; }
+#root { height: 100vh; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+button, select, input { font: inherit; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }

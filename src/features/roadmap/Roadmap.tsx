@@ -1,0 +1,27 @@
+import { Card, Badge } from '@/components/ui'
+
+const PHASES: [string, 'done' | 'next' | 'later', string[]][] = [
+  ['Phase 1 — Secure core (this release)', 'done', ['Encrypted vault, backup & restore', 'Accounts, categories, payees, tags', 'Double-entry transactions: income, expense, split, transfer, currency transfer, loan payment, refund', 'Transaction register (virtualized), dashboard, multi-currency valuation']],
+  ['Phase 2 — Practical budgeting', 'next', ['Monthly budgets, envelopes, rollovers', 'Recurring bills & calendar, savings goals', 'Bank reconciliation', 'Core reports']],
+  ['Phase 3 — Imports & automation', 'later', ['CSV / OFX / QFX / QIF import with duplicate detection', 'Transfer matching, import rollback', 'Transaction rules, report exports']],
+  ['Phase 4 — Advanced planning', 'later', ['Debt planner, cash-flow forecast, net worth history', 'Investments & retirement scenarios']],
+  ['Phase 5 — Business', 'later', ['Clients, invoices, profit & loss, tax organization']],
+  ['Phase 6 — Optional integrations', 'later', ['Bank sync providers, market prices, exchange-rate updates, local/optional AI assistant']],
+]
+
+export function Roadmap() {
+  return (
+    <div className="h-full overflow-y-auto p-6">
+      <h1 className="mb-1 text-xl font-semibold">Roadmap</h1>
+      <p className="mb-5 max-w-2xl text-sm text-muted">Features below are planned, not available yet. LedgerFlow only shows working features in its navigation.</p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {PHASES.map(([title, state, items]) => (
+          <Card key={title} className="p-4">
+            <div className="mb-2 flex items-center justify-between"><h2 className="font-medium">{title}</h2><Badge tone={state === 'done' ? 'good' : state === 'next' ? 'info' : 'neutral'}>{state === 'done' ? 'Available' : state === 'next' ? 'Next' : 'Planned'}</Badge></div>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">{items.map((i) => <li key={i}>{i}</li>)}</ul>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
