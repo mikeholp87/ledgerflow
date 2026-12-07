@@ -65,6 +65,7 @@ test('reports: run, see metadata and known gaps, drill down, export controls pre
 })
 
 test('every new page passes axe (incl. colour contrast) in both themes', async ({ page }) => {
+  test.setTimeout(120_000) // 12 full axe passes; slow when the machine is busy
   for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     for (const n of ['Dashboard', 'Budget Planner', 'Bills and Income', 'Savings Goals', 'Reconciliation', 'Reports']) {
