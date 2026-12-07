@@ -280,3 +280,9 @@ export interface PlanResult {
 }
 export interface PlanComparison { chosen: PlanResult; avalanche: PlanResult; snowball: PlanResult; minimum_only: PlanResult }
 export interface DebtRow { account_id: number; name: string; subtype: string; owed: Money; annual_rate: string | null; min_payment: Money | null; has_terms: boolean }
+
+// ------------------------------------------------------------------ Phase 4: valuations and net worth history
+export interface Valuation { id: number; account_id: number; date: string; value: Money; delta: Money; note: string; entry_id: number | null; voided: boolean }
+export interface AssetRow { account_id: number; name: string; subtype: string; balance: Money; last_valuation_date: string | null; last_value: Money | null }
+export interface NwPoint { month: string; assets: Money; liabilities_owed: Money; net_worth: Money; groups: Money[] }
+export interface NetWorthHistory { groups: string[]; points: NwPoint[]; missing_rates: string[] }

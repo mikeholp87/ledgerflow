@@ -7,7 +7,7 @@ use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
 use ledger::{
     accounts, balances, budget, goals, import, journal, loans, rates, reconcile, recurring,
-    register, reports, rules, tx, xlsx,
+    register, reports, rules, tx, valuation, xlsx,
 };
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
@@ -1738,6 +1738,63 @@ pub async fn debts_overview(state: S<'_>) -> Res<Vec<loans::DebtRow>> {
 #[tauri::command]
 pub async fn debt_plan(state: S<'_>, request: loans::PlanRequest) -> Res<loans::PlanComparison> {
     run(&state, move |_| Ok(loans::plan(&request)?)).await
+}
+
+// ------------------------------------------------- valuations and net worth
+
+#[tauri::command]
+pub async fn assets_overview(state: S<'_>) -> Res<Vec<valuation::AssetRow>> {
+    run(&state, |v| Ok(valuation::assets_overview(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn valuations_list(
+    state: S<'_>,
+    account_id: AccountId,
+) -> Res<Vec<valuation::Valuation>> {
+    run(&state, move |v| Ok(valuation::list(v.conn(), account_id)?)).await
+}
+#[tauri::command]
+pub async fn valuation_record(
+    state: S<'_>,
+    account_id: AccountId,
+    date: String,
+    value: finance_core::Money,
+    note: String,
+) -> Res<valuation::Valuation> {
+    run(&state, move |v| {
+        Ok(valuation::record(
+            v.conn_mut(),
+            account_id,
+            &date,
+            value,
+            &note,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn valuation_void(state: S<'_>, valuation_id: i64, reason: String) -> Res<()> {
+    run(&state, move |v| {
+        Ok(valuation::void_latest(v.conn_mut(), valuation_id, &reason)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn net_worth_history(
+    state: S<'_>,
+    end_date: String,
+    months: u32,
+) -> Res<valuation::NetWorthHistory> {
+    run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(valuation::net_worth_history(
+            v.conn(),
+            cur,
+            &end_date,
+            months,
+        )?)
+    })
+    .await
 }
 
 // ----------------------------------------------------------------- backups

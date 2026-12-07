@@ -127,6 +127,11 @@ macro_rules! handler {
             crate::commands::loan_quote,
             crate::commands::debts_overview,
             crate::commands::debt_plan,
+            crate::commands::assets_overview,
+            crate::commands::valuations_list,
+            crate::commands::valuation_record,
+            crate::commands::valuation_void,
+            crate::commands::net_worth_history,
         ]
     };
 }

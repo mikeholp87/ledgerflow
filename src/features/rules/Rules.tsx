@@ -47,7 +47,7 @@ export function Rules() {
       {rules.isLoading ? <Spinner /> : (rules.data ?? []).length === 0 ? <Card className="p-6 text-sm text-muted">No rules yet. Create one, for example “payee contains STARBUCKS → category Food and groceries”.</Card> : (
         <Card className="overflow-x-auto">
           <table aria-label="Rules" className="w-full min-w-[44rem] text-sm">
-            <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-2">Order</th><th>Rule</th><th>When → then</th><th>Status</th><th /></tr></thead>
+            <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-2">Order</th><th>Rule</th><th>When → then</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{(rules.data ?? []).map((r) => { const d = describe(r); return (
               <tr key={r.id} className="border-b border-border align-top">
                 <td className="num p-2">{r.priority}</td><td className="py-2 font-medium">{r.name}</td>

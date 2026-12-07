@@ -574,3 +574,80 @@ fn phase4_loan_and_debt_commands_round_trip_with_the_typescript_argument_names()
     );
     assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
 }
+
+#[test]
+fn phase4_valuation_and_net_worth_history_commands_round_trip() {
+    let h = harness();
+    h.ok("demo_open", json!({}));
+    let t = today();
+    let assets = h.ok("assets_overview", json!({}));
+    let first = assets
+        .as_array()
+        .unwrap()
+        .first()
+        .expect("demo has a non-cash asset");
+    let id = first["account_id"].as_i64().unwrap();
+    let cur = first["balance"]["currency"].as_str().unwrap().to_string();
+    let bal: i64 = first["balance"]["minor"].as_str().unwrap().parse().unwrap();
+    let m = |minor: i64| json!({"currency": cur, "minor": minor.to_string()});
+
+    let before = h.ok("net_worth_history", json!({"endDate": t, "months": 6}));
+    let nw0 = before["points"].as_array().unwrap().last().unwrap()["net_worth"]["minor"]
+        .as_str()
+        .unwrap()
+        .parse::<i64>()
+        .unwrap();
+    assert_eq!(before["groups"].as_array().unwrap().len(), 4);
+
+    let v = h.ok(
+        "valuation_record",
+        json!({"accountId": id, "date": t, "value": m(bal + 123_400), "note": "appraisal"}),
+    );
+    assert_eq!(v["delta"]["minor"], "123400");
+    let after = h.ok("net_worth_history", json!({"endDate": t, "months": 6}));
+    let nw1 = after["points"].as_array().unwrap().last().unwrap()["net_worth"]["minor"]
+        .as_str()
+        .unwrap()
+        .parse::<i64>()
+        .unwrap();
+    assert_eq!(nw1, nw0 + 123_400, "history reflects the valuation");
+    assert_eq!(
+        h.ok("valuations_list", json!({"accountId": id}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let e = h
+        .call(
+            "valuation_record",
+            json!({"accountId": id, "date": "2000-01-01", "value": m(bal), "note": ""}),
+        )
+        .unwrap_err();
+    assert_eq!(
+        e["code"], "validation",
+        "backdating before the latest valuation is refused"
+    );
+    let e = h
+        .call(
+            "valuation_void",
+            json!({"valuationId": v["id"], "reason": " "}),
+        )
+        .unwrap_err();
+    assert_eq!(e["code"], "validation");
+    h.ok(
+        "valuation_void",
+        json!({"valuationId": v["id"], "reason": "test"}),
+    );
+    let back = h.ok("net_worth_history", json!({"endDate": t, "months": 6}));
+    assert_eq!(
+        back["points"].as_array().unwrap().last().unwrap()["net_worth"]["minor"]
+            .as_str()
+            .unwrap()
+            .parse::<i64>()
+            .unwrap(),
+        nw0
+    );
+    assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
+}

@@ -155,4 +155,10 @@ export const api = {
   loanQuote: (request: T.QuoteRequest) => call<T.Amortization>('loan_quote', { request }),
   debtsOverview: () => call<T.DebtRow[]>('debts_overview'),
   debtPlan: (request: T.PlanRequest) => call<T.PlanComparison>('debt_plan', { request }),
+  // valuations and net worth history
+  assetsOverview: () => call<T.AssetRow[]>('assets_overview'),
+  valuations: (accountId: number) => call<T.Valuation[]>('valuations_list', { accountId }),
+  valuationRecord: (accountId: number, date: string, value: T.Money, note: string) => call<T.Valuation>('valuation_record', { accountId, date, value, note }),
+  valuationVoid: (valuationId: number, reason: string) => call<void>('valuation_void', { valuationId, reason }),
+  netWorthHistory: (endDate: string, months: number) => call<T.NetWorthHistory>('net_worth_history', { endDate, months }),
 }

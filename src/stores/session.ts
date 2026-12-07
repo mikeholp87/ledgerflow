@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { WorkspaceInfo } from '@/lib/types'
 
-export type Page = 'dashboard' | 'accounts' | 'transactions' | 'reconcile' | 'budget' | 'bills' | 'goals' | 'reports' | 'debt' | 'import' | 'rules' | 'roadmap' | 'settings'
+export type Page = 'dashboard' | 'accounts' | 'transactions' | 'reconcile' | 'budget' | 'bills' | 'goals' | 'reports' | 'networth' | 'debt' | 'import' | 'rules' | 'roadmap' | 'settings'
 export type Toast = { id: number; kind: 'info' | 'error' | 'success'; text: string }
 
 interface SessionState {

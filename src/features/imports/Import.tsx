@@ -453,7 +453,7 @@ function HistoryTab({ onReview }: { onReview: (id: number) => void }) {
     <>
       <Card className="overflow-x-auto">
         <table aria-label="Import history" className="w-full min-w-[44rem] text-sm">
-          <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-2">Prepared</th><th>File</th><th>Account</th><th>Status</th><th>Result</th><th /></tr></thead>
+          <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-2">Prepared</th><th>File</th><th>Account</th><th>Status</th><th>Result</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((b) => (
               <tr key={b.id} className="border-b border-border">

@@ -145,6 +145,29 @@ export function installFakeBackend() {
       return { chosen: r('avalanche', 24, 150000), avalanche: r('avalanche', 24, 150000), snowball: r('snowball', 25, 162000), minimum_only: r('avalanche', 60, 400000) }
     },
   })
+  // ---- Phase 4 fakes: valuations and net worth history
+  let valuations: FRow[] = []
+  let houseValue = 30000000
+  Object.assign(handlers, {
+    assets_overview: () => [{ account_id: 5, name: 'House', subtype: 'property', balance: m(houseValue), last_valuation_date: valuations.find((v) => !v.voided)?.date ?? null, last_value: valuations.find((v) => !v.voided)?.value ?? null }],
+    valuations_list: () => valuations,
+    valuation_record: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const delta = Number(a.value.minor) - houseValue
+      houseValue = Number(a.value.minor)
+      const v = { id: valuations.length + 1, account_id: a.accountId, date: a.date, value: a.value, delta: m(delta), note: a.note, entry_id: 1, voided: false }
+      valuations = [v, ...valuations]
+      return v
+    },
+    valuation_void: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (!String(a.reason).trim()) return Promise.reject({ code: 'validation', message: 'give a reason' })
+      const v = valuations.find((x) => x.id === a.valuationId)!; v.voided = true; houseValue -= Number(v.delta.minor); return null
+    },
+    net_worth_history: (a: Record<string, any>) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      groups: ['Cash', 'Investments', 'Property and other', 'Liabilities'],
+      missing_rates: a.months === 24 ? ['EUR->USD'] : [],
+      points: Array.from({ length: a.months > 12 ? 12 : a.months }, (_, i) => { const prop = i === 11 ? houseValue : 30000000; return { month: `2026-${String(i + 1).padStart(2, '0')}`, assets: m(prop + 1000000 + i * 10000), liabilities_owed: m(500000), net_worth: m(prop + 500000 + i * 10000), groups: [m(1000000 + i * 10000), zero, m(prop), m(500000)] } }),
+    }),
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

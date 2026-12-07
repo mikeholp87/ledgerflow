@@ -21,6 +21,7 @@ pub mod reports;
 pub mod rules;
 pub mod tx;
 mod types;
+pub mod valuation;
 pub mod xlsx;
 
 pub use error::{LedgerError, Result};

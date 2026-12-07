@@ -75,3 +75,47 @@ test('debt page passes axe (incl. contrast) in both themes, both tabs', async ({
   await expect(page.getByRole('group', { name: 'Strategy comparison' })).toBeVisible()
   await check('planner')
 })
+
+test('net worth: history table alternative, recording a value shows its effect, voiding needs a reason', async ({ page }) => {
+  await nav(page, 'Net Worth and Assets').click()
+  await expect(page.getByRole('img', { name: /Net worth by month/ })).toBeVisible()
+  await page.getByText('View as table').click()
+  await expect(page.getByRole('table', { name: 'Net worth history' })).toBeVisible()
+  const assets = page.getByRole('table', { name: 'Assets' })
+  await expect(assets.getByText('never valued')).toBeVisible()
+  await assets.getByRole('button', { name: 'Record value' }).click()
+  const dlg = page.getByRole('dialog', { name: /Record value: House/ })
+  await expect(dlg.getByRole('button', { name: 'Record value' })).toBeDisabled()
+  await dlg.getByLabel(/Value/).fill('abc')
+  await expect(dlg.getByText('Enter an amount like 325000.00.')).toBeVisible()
+  await dlg.getByLabel(/Value/).fill('320000')
+  await expect(dlg.getByRole('status')).toContainText('+$20,000.00')
+  await dlg.getByRole('button', { name: 'Record value' }).click()
+  await expect(dlg).toBeHidden()
+  await expect(assets.getByRole('row', { name: /House/ })).toContainText('$320,000.00')
+  await assets.getByRole('button', { name: 'History' }).click()
+  const hist = page.getByRole('dialog', { name: /Valuation history: House/ })
+  const void_ = hist.getByRole('button', { name: 'Void latest' })
+  await expect(void_).toBeDisabled()
+  await hist.getByLabel(/Reason/).fill('typo')
+  await void_.click()
+  await expect(hist.getByRole('table', { name: 'Valuations' }).getByText('voided')).toBeVisible()
+})
+
+test('net worth warns about missing exchange rates instead of guessing', async ({ page }) => {
+  await nav(page, 'Net Worth and Assets').click()
+  await page.getByLabel('History length').selectOption('24')
+  await expect(page.getByRole('alert').filter({ hasText: 'EUR->USD' })).toContainText('left out of the totals')
+})
+
+test('net worth page passes axe in both themes', async ({ page }) => {
+  test.setTimeout(120_000)
+  await nav(page, 'Net Worth and Assets').click()
+  await page.getByText('View as table').click()
+  for (const scheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.waitForTimeout(400)
+    const r = await new AxeBuilder({ page }).analyze()
+    expect(r.violations.flatMap((v) => v.nodes.map((x) => `networth/${scheme}: ${v.id} ${x.target.join(' ')}`)), scheme).toEqual([])
+  }
+})
