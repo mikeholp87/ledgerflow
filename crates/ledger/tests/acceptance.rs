@@ -782,3 +782,34 @@ fn update_via_builders_keeps_history() {
     )
     .is_err());
 }
+
+#[test]
+fn demo_planning_seed_is_coherent_and_idempotent() {
+    let mut t = setup();
+    ledger::demo::seed_demo(t.conn()).unwrap();
+    ledger::demo::seed_demo_planning(t.conn(), "2026-12-07").unwrap();
+    ledger::demo::seed_demo_planning(t.conn(), "2026-12-07").unwrap(); // second call is a no-op
+    assert_eq!(budget::list_budgets(t.conn(), true).unwrap().len(), 1);
+    let b = budget::list_budgets(t.conn(), true).unwrap()[0].id;
+    let p = budget::planner(t.conn(), b, "2026-12", "2026-12-07").unwrap();
+    assert!(p
+        .rows
+        .iter()
+        .any(|r| r.name == "Housing" && r.planned.minor() == 145_000));
+    assert!(journal::verify_balanced(t.conn()).unwrap().is_empty());
+    let goals = goals::list_progress(t.conn(), "2026-12-07").unwrap();
+    assert_eq!(goals.len(), 2);
+    assert!(goals.iter().all(|g| g.over_allocated_accounts.is_empty()));
+    let subs = recurring::subscriptions(t.conn(), cur("USD"), "2026-12-07").unwrap();
+    assert!(subs.rows.len() >= 4 && subs.monthly_total.minor() > 0);
+    let occ = recurring::occurrences(t.conn(), "2026-12-01", "2027-01-31", "2026-12-07").unwrap();
+    assert!(occ.iter().any(|o| o.name == "Rent"));
+    let acct = ledger::accounts::list_accounts(t.conn(), &[AccountKind::Asset], false)
+        .unwrap()
+        .into_iter()
+        .find(|a| a.name == "Everyday Checking")
+        .unwrap()
+        .id;
+    assert_eq!(reconcile::history(t.conn(), acct).unwrap().len(), 1);
+    assert!(t.balance(acct).reconciled.minor() != 0);
+}

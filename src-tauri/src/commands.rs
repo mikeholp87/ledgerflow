@@ -5,7 +5,9 @@ use crate::error::CmdError;
 use crate::state::AppState;
 use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
-use ledger::{accounts, balances, journal, rates, register, tx};
+use ledger::{
+    accounts, balances, budget, goals, journal, rates, reconcile, recurring, register, reports, tx,
+};
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -70,6 +72,24 @@ fn with_ext(path: &str, ext: &str) -> Res<PathBuf> {
     Ok(p)
 }
 
+/// Today's date (UTC) for seeding demo data only; user-facing "today" always comes from the UI's local clock.
+fn today_utc() -> String {
+    let d = time::OffsetDateTime::now_utc().date();
+    format!("{:04}-{:02}-{:02}", d.year(), u8::from(d.month()), d.day())
+}
+
+fn reporting_currency(v: &Vault) -> Res<Currency> {
+    let code: String = v
+        .conn()
+        .query_row(
+            "SELECT reporting_currency FROM workspace WHERE id = 1",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(ledger::LedgerError::from)?;
+    currency(&code)
+}
+
 fn currency(code: &str) -> Res<Currency> {
     Currency::new(code).map_err(Into::into)
 }
@@ -108,6 +128,8 @@ pub enum FileKind {
     OpenBackup,
     SaveBackup,
     BackupDir,
+    SaveReportCsv,
+    SaveReportHtml,
 }
 
 /// File dialogs are opened from Rust so the webview never needs fs permissions.
@@ -131,6 +153,14 @@ pub async fn choose_file(app: AppHandle, kind: FileKind) -> Res<Option<String>> 
                 .add_filter("LedgerFlow backup", &["lfbackup"])
                 .blocking_save_file(),
             FileKind::BackupDir => d.blocking_pick_folder(),
+            FileKind::SaveReportCsv => d
+                .set_file_name("report.csv")
+                .add_filter("CSV", &["csv"])
+                .blocking_save_file(),
+            FileKind::SaveReportHtml => d
+                .set_file_name("report.html")
+                .add_filter("HTML", &["html"])
+                .blocking_save_file(),
         };
         Ok(picked
             .and_then(|p| p.into_path().ok())
@@ -400,6 +430,7 @@ pub async fn demo_open(state: S<'_>) -> Res<Unlocked> {
             )?;
             accounts::init_chart(v.conn())?;
             ledger::demo::seed_demo(v.conn_mut())?;
+            ledger::demo::seed_demo_planning(v.conn_mut(), &today_utc())?;
             v
         };
         finish_unlock(&s, v)
@@ -790,6 +821,476 @@ pub async fn rate_set(
         )?)
     })
     .await
+}
+
+// ------------------------------------------------------------------ budgets
+
+#[tauri::command]
+pub async fn budgets_list(state: S<'_>, include_archived: bool) -> Res<Vec<budget::Budget>> {
+    run(&state, move |v| {
+        Ok(budget::list_budgets(v.conn(), include_archived)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn budget_create(state: S<'_>, budget: budget::NewBudget) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(budget::create_budget(v.conn(), &budget)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn budget_update(state: S<'_>, id: i64, patch: budget::BudgetPatch) -> Res<()> {
+    run(&state, move |v| {
+        Ok(budget::update_budget(v.conn(), id, &patch)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn budget_planner(
+    state: S<'_>,
+    budget_id: i64,
+    period_key: String,
+    today: String,
+) -> Res<budget::Planner> {
+    run(&state, move |v| {
+        Ok(budget::planner(v.conn(), budget_id, &period_key, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn budget_set_allocation(
+    state: S<'_>,
+    budget_id: i64,
+    category_id: i64,
+    period_key: String,
+    planned: finance_core::Money,
+    percent: Option<String>,
+    today: String,
+) -> Res<()> {
+    let percent: Option<Decimal> = percent
+        .as_deref()
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| {
+            p.trim()
+                .parse()
+                .map_err(|_| CmdError::invalid("percent must be a number"))
+        })
+        .transpose()?;
+    run(&state, move |v| {
+        Ok(budget::set_allocation(
+            v.conn_mut(),
+            budget_id,
+            category_id,
+            &period_key,
+            planned,
+            percent,
+            &today,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn budget_transfer(
+    state: S<'_>,
+    budget_id: i64,
+    period_key: String,
+    from: i64,
+    to: i64,
+    amount: finance_core::Money,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(budget::transfer_allocation(
+            v.conn_mut(),
+            budget_id,
+            &period_key,
+            from,
+            to,
+            amount,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn budget_copy_period(
+    state: S<'_>,
+    budget_id: i64,
+    from_key: String,
+    to_key: String,
+    overwrite: bool,
+    today: String,
+) -> Res<usize> {
+    run(&state, move |v| {
+        Ok(budget::copy_period(
+            v.conn_mut(),
+            budget_id,
+            &from_key,
+            &to_key,
+            overwrite,
+            &today,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn budget_suggest(
+    state: S<'_>,
+    budget_id: i64,
+    period_key: String,
+    lookback: u32,
+) -> Res<Vec<budget::Suggestion>> {
+    run(&state, move |v| {
+        Ok(budget::suggest(v.conn(), budget_id, &period_key, lookback)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn category_bucket_set(
+    state: S<'_>,
+    category_id: i64,
+    bucket: Option<String>,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(budget::set_bucket(
+            v.conn(),
+            category_id,
+            bucket.as_deref(),
+        )?)
+    })
+    .await
+}
+
+// ------------------------------------------------------- bills & subscriptions
+
+#[tauri::command]
+pub async fn bills_overview(
+    state: S<'_>,
+    from: String,
+    to: String,
+    today: String,
+) -> Res<Vec<recurring::Occurrence>> {
+    run(&state, move |v| {
+        Ok(recurring::occurrences(v.conn_mut(), &from, &to, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn schedules_list(
+    state: S<'_>,
+    include_cancelled: bool,
+) -> Res<Vec<recurring::Schedule>> {
+    run(&state, move |v| {
+        Ok(recurring::list_schedules(v.conn(), include_cancelled)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn schedule_create(state: S<'_>, schedule: recurring::NewSchedule) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(recurring::create_schedule(v.conn(), &schedule)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn schedule_update(state: S<'_>, id: i64, patch: recurring::SchedulePatch) -> Res<()> {
+    run(&state, move |v| {
+        Ok(recurring::update_schedule(v.conn(), id, &patch)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn schedule_set_status(state: S<'_>, id: i64, status: String, today: String) -> Res<()> {
+    run(&state, move |v| {
+        Ok(recurring::set_status(v.conn(), id, &status, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn schedule_price_change(
+    state: S<'_>,
+    id: i64,
+    effective_date: String,
+    amount: finance_core::Money,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(recurring::add_price_change(
+            v.conn(),
+            id,
+            &effective_date,
+            amount,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn occurrence_confirm(
+    state: S<'_>,
+    id: i64,
+    date: Option<String>,
+    amount: Option<finance_core::Money>,
+) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(recurring::confirm(
+            v.conn_mut(),
+            id,
+            date.as_deref(),
+            amount,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn occurrence_skip(state: S<'_>, id: i64) -> Res<()> {
+    run(&state, move |v| Ok(recurring::skip(v.conn(), id)?)).await
+}
+#[tauri::command]
+pub async fn occurrence_snooze(state: S<'_>, id: i64, until: String) -> Res<()> {
+    run(&state, move |v| {
+        Ok(recurring::snooze(v.conn(), id, &until)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn subscriptions_summary(
+    state: S<'_>,
+    today: String,
+) -> Res<recurring::SubscriptionSummary> {
+    run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(recurring::subscriptions(v.conn(), cur, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn recurring_detect(state: S<'_>, today: String) -> Res<Vec<recurring::Candidate>> {
+    run(&state, move |v| Ok(recurring::detect(v.conn(), &today)?)).await
+}
+
+// ------------------------------------------------------------------- goals
+
+#[tauri::command]
+pub async fn goals_list(state: S<'_>, today: String) -> Res<Vec<goals::GoalProgress>> {
+    run(&state, move |v| Ok(goals::list_progress(v.conn(), &today)?)).await
+}
+#[tauri::command]
+pub async fn goal_create(state: S<'_>, goal: goals::NewGoal) -> Res<i64> {
+    run(&state, move |v| Ok(goals::create_goal(v.conn(), &goal)?)).await
+}
+#[tauri::command]
+pub async fn goal_update(state: S<'_>, id: i64, patch: goals::GoalPatch) -> Res<()> {
+    run(&state, move |v| {
+        Ok(goals::update_goal(v.conn(), id, &patch)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn goal_allocate(
+    state: S<'_>,
+    goal_id: i64,
+    account_id: i64,
+    amount: finance_core::Money,
+    date: String,
+    note: String,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(goals::allocate(
+            v.conn_mut(),
+            goal_id,
+            account_id,
+            amount,
+            &date,
+            &note,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn goal_events(state: S<'_>, goal_id: i64) -> Res<Vec<goals::GoalEvent>> {
+    run(&state, move |v| Ok(goals::events(v.conn(), goal_id)?)).await
+}
+#[tauri::command]
+pub async fn goal_project(
+    target: finance_core::Money,
+    current: finance_core::Money,
+    monthly: finance_core::Money,
+    annual_rate_pct: String,
+    months: u32,
+) -> Res<goals::Projection> {
+    let rate: Decimal = annual_rate_pct
+        .trim()
+        .parse()
+        .map_err(|_| CmdError::invalid("rate must be a number"))?;
+    Ok(goals::project(target, current, monthly, rate, months)?)
+}
+
+// ---------------------------------------------------------- reconciliation
+
+#[tauri::command]
+pub async fn recon_start(
+    state: S<'_>,
+    account_id: i64,
+    statement_date: String,
+    opening: finance_core::Money,
+    closing: finance_core::Money,
+) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(reconcile::start(
+            v.conn(),
+            account_id,
+            &statement_date,
+            opening,
+            closing,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn recon_view(state: S<'_>, id: i64) -> Res<reconcile::View> {
+    run(&state, move |v| Ok(reconcile::view(v.conn(), id)?)).await
+}
+#[tauri::command]
+pub async fn recon_select(state: S<'_>, id: i64, posting_ids: Vec<i64>, selected: bool) -> Res<()> {
+    run(&state, move |v| {
+        Ok(reconcile::set_selected(
+            v.conn_mut(),
+            id,
+            &posting_ids,
+            selected,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn recon_complete(state: S<'_>, id: i64, adjustment_note: Option<String>) -> Res<()> {
+    run(&state, move |v| {
+        Ok(reconcile::complete(
+            v.conn_mut(),
+            id,
+            adjustment_note.as_deref(),
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn recon_reopen(state: S<'_>, id: i64, reason: String) -> Res<()> {
+    run(&state, move |v| {
+        Ok(reconcile::reopen(v.conn_mut(), id, &reason)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn recon_cancel(state: S<'_>, id: i64) -> Res<()> {
+    run(&state, move |v| Ok(reconcile::cancel(v.conn_mut(), id)?)).await
+}
+#[tauri::command]
+pub async fn recon_history(state: S<'_>, account_id: i64) -> Res<Vec<reconcile::Reconciliation>> {
+    run(&state, move |v| {
+        Ok(reconcile::history(v.conn(), account_id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn recon_open_session(state: S<'_>, account_id: i64) -> Res<Option<i64>> {
+    run(&state, move |v| {
+        Ok(reconcile::open_session(v.conn(), account_id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn recon_status(
+    state: S<'_>,
+    today: String,
+    stale_days: i64,
+) -> Res<Vec<reconcile::AccountReconStatus>> {
+    run(&state, move |v| {
+        Ok(reconcile::status_by_account(v.conn(), &today, stale_days)?)
+    })
+    .await
+}
+
+// ----------------------------------------------------------------- reports
+
+#[derive(Serialize)]
+pub struct ReportKind {
+    key: &'static str,
+    title: &'static str,
+}
+
+#[tauri::command]
+pub async fn report_kinds() -> Res<Vec<ReportKind>> {
+    Ok(reports::KINDS
+        .iter()
+        .map(|(key, title)| ReportKind { key, title })
+        .collect())
+}
+#[tauri::command]
+pub async fn report_run(state: S<'_>, request: reports::ReportRequest) -> Res<reports::Report> {
+    run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(reports::run(v.conn(), &request, cur)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn report_drill(
+    state: S<'_>,
+    request: reports::ReportRequest,
+    drill: reports::Drill,
+) -> Res<Vec<reports::DrillRow>> {
+    run(&state, move |v| {
+        Ok(reports::drilldown(v.conn(), &request, &drill)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn report_saved_list(state: S<'_>) -> Res<Vec<reports::SavedReport>> {
+    run(&state, |v| Ok(reports::list_saved(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn report_save(state: S<'_>, name: String, request: reports::ReportRequest) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(reports::save_report(v.conn(), &name, &request)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn report_saved_delete(state: S<'_>, id: i64) -> Res<()> {
+    run(&state, move |v| Ok(reports::delete_saved(v.conn(), id)?)).await
+}
+
+/// Runs the report, asks the user where to save it (dialog opened from Rust, so the webview never
+/// supplies a path), and writes CSV or self-contained HTML. Returns the saved path, or None if cancelled.
+#[tauri::command]
+pub async fn report_export(
+    app: AppHandle,
+    state: S<'_>,
+    request: reports::ReportRequest,
+    format: String,
+) -> Res<Option<String>> {
+    let (kind, ext) = match format.as_str() {
+        "csv" => (FileKind::SaveReportCsv, "csv"),
+        "html" => (FileKind::SaveReportHtml, "html"),
+        _ => return Err(CmdError::invalid("format must be csv or html")),
+    };
+    let report = run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(reports::run(v.conn(), &request, cur)?)
+    })
+    .await?;
+    let Some(path) = choose_file(app, kind).await? else {
+        return Ok(None);
+    };
+    let mut path = PathBuf::from(path);
+    if path.extension().and_then(|e| e.to_str()) != Some(ext) {
+        path.set_extension(ext);
+    }
+    let body = if ext == "csv" {
+        reports::to_csv(&report)
+    } else {
+        reports::to_html(&report)
+    };
+    std::fs::write(&path, body)?;
+    Ok(Some(path.display().to_string()))
 }
 
 // ----------------------------------------------------------------- backups

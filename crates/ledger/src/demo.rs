@@ -395,3 +395,275 @@ pub fn seed_demo(conn: &mut Connection) -> Result<()> {
     }
     Ok(())
 }
+
+/// Phase 2 demo data (budget, bills, subscriptions, goals, one completed reconciliation). Idempotent:
+/// does nothing if the demo already has a budget. Only ever called for the flagged demo vault.
+pub fn seed_demo_planning(conn: &mut Connection, today: &str) -> Result<()> {
+    use crate::{budget, goals, reconcile, recurring};
+    if !budget::list_budgets(conn, true)?.is_empty() {
+        return Ok(());
+    }
+    let usd = Currency::new("USD")?;
+    let today_d = crate::types::parse_date(today)?;
+    let ym = |back: i64| {
+        crate::dateutil::ym_add(
+            &format!("{:04}-{:02}", today_d.year(), u8::from(today_d.month())),
+            -back,
+        )
+    };
+    let find = |conn: &Connection, name: &str| -> Result<AccountId> {
+        conn.query_row("SELECT id FROM accounts WHERE name = ?1", [name], |r| {
+            r.get(0)
+        })
+        .map_err(Into::into)
+    };
+    let (chk, sav, card) = (
+        find(conn, "Everyday Checking")?,
+        find(conn, "High-yield Savings")?,
+        find(conn, "Rewards Card")?,
+    );
+
+    // Budget with rollover of unused money, planned for the last 6 months and the next one.
+    let b = budget::create_budget(
+        conn,
+        &budget::NewBudget {
+            name: "Household budget".into(),
+            method: "category".into(),
+            scope: "all".into(),
+            period_kind: "monthly".into(),
+            custom_start: None,
+            custom_end: None,
+            currency: usd,
+            rollover_mode: "unused".into(),
+            start_period: ym(6)?,
+        },
+    )?;
+    let plan: [(&str, i64); 8] = [
+        ("Salary", 520_000),
+        ("Housing", 145_000),
+        ("Utilities", 25_000),
+        ("Food and groceries", 70_000),
+        ("Transportation", 8_000),
+        ("Entertainment", 3_000),
+        ("Software subscriptions", 2_000),
+        ("Travel", 25_000),
+    ];
+    for back in (-1..=6).rev() {
+        let key = ym(back)?;
+        for (name, amt) in plan {
+            let cat = cat(conn, name)?;
+            budget::set_allocation(conn, b, cat, &key, Money::new(usd, amt), None, today)?;
+        }
+    }
+
+    // Recurring bills, income and subscriptions anchored near "today".
+    let day = |d: u8| -> Result<String> {
+        let (y, m) = (today_d.year(), u8::from(today_d.month()));
+        Ok(format!(
+            "{y:04}-{m:02}-{:02}",
+            d.min(crate::dateutil::days_in_month(y, m))
+        ))
+    };
+    let mk = |name: &str,
+              kind: &str,
+              acct: AccountId,
+              to: Option<AccountId>,
+              category: Option<&str>,
+              payee: &str,
+              minor: i64,
+              freq: &str,
+              anchor: String,
+              sub: bool,
+              auto: bool|
+     -> Result<i64> {
+        recurring::create_schedule(
+            conn,
+            &recurring::NewSchedule {
+                name: name.into(),
+                kind: kind.into(),
+                account_id: acct,
+                to_account_id: to,
+                category_id: category.map(|c| cat(conn, c)).transpose()?,
+                payee: payee.into(),
+                amount: Money::new(usd, minor),
+                variable: false,
+                frequency: freq.into(),
+                every_n: 1,
+                custom_unit: None,
+                anchor_date: anchor,
+                end_date: None,
+                auto_post: auto,
+                reminder_days: 3,
+                is_subscription: sub,
+                classification: "personal".into(),
+                memo: String::new(),
+            },
+        )
+    };
+    mk(
+        "Rent",
+        "expense",
+        chk,
+        None,
+        Some("Housing"),
+        "Maple Apartments",
+        145_000,
+        "monthly",
+        day(3)?,
+        false,
+        false,
+    )?;
+    mk(
+        "Payroll",
+        "income",
+        chk,
+        None,
+        Some("Salary"),
+        "Acme Corp",
+        520_000,
+        "monthly",
+        day(1)?,
+        false,
+        false,
+    )?;
+    mk(
+        "Savings transfer",
+        "transfer",
+        chk,
+        Some(sav),
+        None,
+        "Savings transfer",
+        80_000,
+        "monthly",
+        day(2)?,
+        false,
+        false,
+    )?;
+    let flix = mk(
+        "StreamFlix",
+        "expense",
+        card,
+        None,
+        Some("Entertainment"),
+        "StreamFlix",
+        1_549,
+        "monthly",
+        day(8)?,
+        true,
+        false,
+    )?;
+    mk(
+        "CodeHost Pro",
+        "expense",
+        card,
+        None,
+        Some("Software subscriptions"),
+        "CodeHost Pro",
+        400,
+        "monthly",
+        day(9)?,
+        true,
+        false,
+    )?;
+    mk(
+        "CloudNotes",
+        "expense",
+        card,
+        None,
+        Some("Software subscriptions"),
+        "CloudNotes",
+        1_000,
+        "monthly",
+        day(10)?,
+        true,
+        false,
+    )?;
+    mk(
+        "Domain renewal",
+        "expense",
+        card,
+        None,
+        Some("Software subscriptions"),
+        "NameShop",
+        1_800,
+        "annual",
+        format!(
+            "{:04}-{:02}-20",
+            today_d.year() + i32::from(u8::from(today_d.month()) > 10),
+            12
+        ),
+        true,
+        false,
+    )?;
+    recurring::add_price_change(
+        conn,
+        flix,
+        &format!("{:04}-{:02}-01", today_d.year(), u8::from(today_d.month())),
+        Money::new(usd, 1_799),
+    )?;
+    recurring::generate(conn, today, 90)?;
+
+    // Savings goals backed by earmarks in the savings account.
+    let ef = goals::create_goal(
+        conn,
+        &goals::NewGoal {
+            name: "Emergency fund".into(),
+            target: Money::new(usd, 1_500_000),
+            deadline: Some(crate::dateutil::fmt(crate::dateutil::add_months_clamped(
+                today_d, 10,
+            )?)),
+            priority: 1,
+            monthly_contribution: Some(Money::new(usd, 80_000)),
+            notes: "Six months of expenses".into(),
+        },
+    )?;
+    let trip = goals::create_goal(
+        conn,
+        &goals::NewGoal {
+            name: "Thailand trip".into(),
+            target: Money::new(usd, 300_000),
+            deadline: Some(crate::dateutil::fmt(crate::dateutil::add_months_clamped(
+                today_d, 6,
+            )?)),
+            priority: 2,
+            monthly_contribution: Some(Money::new(usd, 30_000)),
+            notes: String::new(),
+        },
+    )?;
+    goals::allocate(
+        conn,
+        ef,
+        sav,
+        Money::new(usd, 900_000),
+        today,
+        "Initial earmark",
+    )?;
+    goals::allocate(
+        conn,
+        trip,
+        sav,
+        Money::new(usd, 120_000),
+        today,
+        "Initial earmark",
+    )?;
+
+    // One completed reconciliation of the checking account through two months ago.
+    let stmt_date = {
+        let (y, m) = crate::dateutil::parse_ym(&ym(2)?)?;
+        format!("{y:04}-{m:02}-{:02}", crate::dateutil::days_in_month(y, m))
+    };
+    let closing = crate::balances::account_balances(conn, Some(&stmt_date))?
+        .into_iter()
+        .find(|x| x.account_id == chk)
+        .map(|x| x.ledger)
+        .unwrap_or(Money::zero(usd));
+    let r = reconcile::start(conn, chk, &stmt_date, Money::zero(usd), closing)?;
+    let ids: Vec<i64> = reconcile::view(conn, r)?
+        .candidates
+        .iter()
+        .map(|c| c.posting_id)
+        .collect();
+    reconcile::set_selected(conn, r, &ids, true)?;
+    reconcile::complete(conn, r, None)?;
+    Ok(())
+}
