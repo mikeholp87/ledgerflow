@@ -1,129 +1,1115 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LedgerFlow: offline double-entry bookkeeping and budgeting software</title>
-<meta name="description" content="LedgerFlow is free, open source budgeting and double-entry bookkeeping software for Linux. Encrypted offline vault, no account, no telemetry. Early development.">
-<link rel="canonical" href="https://mikeholp87.github.io/ledgerflow/">
-<link rel="icon" href="assets/icon.png">
-<meta property="og:type" content="website">
-<meta property="og:title" content="LedgerFlow: offline double-entry bookkeeping and budgeting">
-<meta property="og:description" content="Private, offline-first personal and small-business finance for Linux. Encrypted vault, real double-entry ledger, no account and no telemetry. Early development.">
-<meta property="og:url" content="https://mikeholp87.github.io/ledgerflow/">
-<meta property="og:image" content="https://mikeholp87.github.io/ledgerflow/assets/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="LedgerFlow: offline double-entry bookkeeping and budgeting software">
-<meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#edeff5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1117" media="(prefers-color-scheme: dark)" />
+    <title>LedgerFlow: offline double-entry bookkeeping and budgeting software</title>
+    <meta
+      name="description"
+      content="LedgerFlow is free, open source budgeting and double-entry bookkeeping software for Linux: encrypted offline vault, bank file import, forecasts and invoicing. Early development."
+    />
+    <link rel="canonical" href="https://mikeholp87.github.io/ledgerflow/" />
+    <link rel="icon" href="./assets/icon.png" type="image/png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LedgerFlow" />
+    <meta property="og:title" content="LedgerFlow: offline double-entry bookkeeping and budgeting" />
+    <meta
+      property="og:description"
+      content="Private, offline-first personal and small-business finance for Linux. Encrypted vault, real double-entry ledger, no account and no telemetry. Early development."
+    />
+    <meta property="og:url" content="https://mikeholp87.github.io/ledgerflow/" />
+    <meta property="og:image" content="https://mikeholp87.github.io/ledgerflow/assets/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="LedgerFlow: offline double-entry bookkeeping and budgeting software" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="LedgerFlow: offline double-entry bookkeeping and budgeting" />
+    <meta
+      name="twitter:description"
+      content="Private, offline-first personal and small-business finance for Linux. Encrypted vault, real double-entry ledger, no account and no telemetry. Early development."
+    />
+    <meta name="twitter:image" content="https://mikeholp87.github.io/ledgerflow/assets/og.png" />
+    <meta name="twitter:image:alt" content="LedgerFlow: offline double-entry bookkeeping and budgeting software" />
+    <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "LedgerFlow",
-  "description": "Private, offline-first personal and small-business finance software with a double-entry ledger, budgets, bills, goals, reconciliation and reports. Encrypted local vault, no account, no telemetry.",
+  "description": "Private, offline-first personal and small-business finance software with a double-entry ledger, budgets, bills, goals, reconciliation, statement import, forecasts, investments, invoicing and reports. Encrypted local vault, no account, no telemetry.",
   "applicationCategory": "FinanceApplication",
-  "operatingSystem": "Linux",
-  "softwareVersion": "0.2.0 (unreleased)",
-  "license": "https://opensource.org/license/mit",
-  "isAccessibleForFree": true,
+  "operatingSystem": "Debian Linux",
   "url": "https://mikeholp87.github.io/ledgerflow/",
   "codeRepository": "https://github.com/mikeholp87/ledgerflow",
   "programmingLanguage": ["Rust", "TypeScript"],
-  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-  "author": {"@type": "Person", "name": "Mike Holp", "url": "https://github.com/mikeholp87"}
+  "license": "https://github.com/mikeholp87/ledgerflow/blob/main/LICENSE",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "Mike Holp",
+    "url": "https://www.ai-automation-station.com/about.html",
+    "sameAs": [
+      "https://github.com/mikeholp87",
+      "https://www.ai-automation-station.com/"
+    ]
+  },
+  "softwareVersion": "0.1.0 (unreleased)",
+  "dateModified": "2026-12-07"
 }
 </script>
-<style>
-  :root { --bg:#fafafa; --fg:#1c1c22; --muted:#585866; --card:#fff; --line:#e3e3ea; --accent:#1f6f5c; --warn:#fff6e0; --warnline:#e8c766; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --fg:#ececf1; --muted:#a3a3b2; --card:#1c1f25; --line:#2c303a; --accent:#5cc9a7; --warn:#2a2412; --warnline:#8a6d1c; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui,sans-serif; }
-  main, header > div, footer > div { max-width:52rem; margin:0 auto; padding:0 1rem; }
-  header { padding:3rem 0 1.5rem; }
-  h1 { font-size:2.1rem; line-height:1.2; margin:.5rem 0 1rem; }
-  h2 { font-size:1.4rem; margin:2.5rem 0 .75rem; }
-  p, li { max-width:46rem; }
-  a { color:var(--accent); }
-  .eyebrow { display:flex; align-items:center; gap:.6rem; color:var(--muted); font-weight:600; }
-  .eyebrow img { width:2rem; height:2rem; border-radius:.4rem; }
-  .lead { font-size:1.15rem; color:var(--muted); }
-  .status { background:var(--warn); border:1px solid var(--warnline); border-radius:10px; padding:.9rem 1.1rem; margin:1.5rem 0; }
-  .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1.5rem 0; }
-  .button { display:inline-block; padding:.6rem 1.1rem; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; text-decoration:none; }
-  @media (prefers-color-scheme: dark) { .button { color:#08130f; } }
-  .button.alt { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-  .grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem; }
-  .card h3 { margin:.1rem 0 .4rem; font-size:1.05rem; }
-  .card p { margin:0; color:var(--muted); font-size:.95rem; }
-  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.9rem 1rem; overflow-x:auto; font-size:.9rem; }
-  code { font-family:ui-monospace,monospace; }
-  footer { border-top:1px solid var(--line); margin-top:3rem; padding:1.5rem 0 3rem; color:var(--muted); font-size:.95rem; }
-  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-</style>
-</head>
-<body>
-<header>
-  <div>
-    <p class="eyebrow"><img src="assets/icon.png" alt="" width="32" height="32"> LedgerFlow</p>
-    <h1>Offline double-entry bookkeeping and budgeting software</h1>
-    <p class="lead">LedgerFlow is free, open source personal and small-business finance software for Linux. A real double-entry ledger sits underneath a friendly interface, and your data stays in an encrypted vault on your own computer. No account, no subscription, no telemetry.</p>
-    <div class="status" role="note"><strong>Early development.</strong> There is no installer yet. LedgerFlow is verified on Debian Linux only, the Windows build is untested, and the code has not had an independent security audit. Run it from source today.</div>
-    <div class="actions">
-      <a class="button" href="#run">Run it from source</a>
-      <a class="button alt" href="https://github.com/mikeholp87/ledgerflow">View on GitHub</a>
-    </div>
-  </div>
-</header>
-<main>
-  <h2>What works today</h2>
-  <div class="grid">
-    <div class="card"><h3>Double-entry ledger</h3><p>Accounts, categories, payees and tags. Income, split expenses, refunds, transfers, currency transfers with fees and loan payments. Edits keep a history, and voiding reverses an entry instead of deleting it.</p></div>
-    <div class="card"><h3>Budgets</h3><p>Category, zero-based, envelope, percentage, 50/30/20 and custom budgets, with rollovers, copy from the previous period and suggestions from your history.</p></div>
-    <div class="card"><h3>Bills, goals and reconciliation</h3><p>A bills and subscriptions calendar, savings goals with what-if projections, and bank reconciliation with an audited reopen.</p></div>
-    <div class="card"><h3>Reports</h3><p>Eight reports with drill-down and saved settings, exported to CSV or HTML. Charts come with table alternatives.</p></div>
-    <div class="card"><h3>Private by design</h3><p>An encrypted SQLCipher vault, passphrase change, auto-lock, and daily verified backups you can restore into a new vault.</p></div>
-    <div class="card"><h3>Fast on large books</h3><p>A register with running balances stays responsive on 100,000 or more transactions. Missing exchange rates are flagged, never guessed.</p></div>
-  </div>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #edeff5;
+        --paper: #fff;
+        --soft: #f6f7fb;
+        --ink: #14161f;
+        --muted: #4b5167;
+        --line: #d9ddea;
+        --blue: #4350e0;
+        --blue-ink: #3641c4;
+        --on-blue: #fff;
+        --green: #066a4a;
+        --amber: #8a5a00;
+        --code-bg: #171a26;
+        --code-ink: #e8eaf4;
+        --shadow: 0 24px 60px -28px rgba(20, 22, 31, 0.35);
+        font-family:
+          Inter,
+          "Segoe UI",
+          system-ui,
+          -apple-system,
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        scroll-behavior: smooth;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1117;
+          --paper: #171a23;
+          --soft: #1b1f2a;
+          --ink: #eef0f7;
+          --muted: #a9afc4;
+          --line: #2a2f3d;
+          --blue: #8b95ff;
+          --blue-ink: #a3abff;
+          --on-blue: #0f1117;
+          --green: #4cd3a1;
+          --amber: #f2c46d;
+          --code-bg: #0a0c12;
+          --shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.8);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        :root {
+          scroll-behavior: auto;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+      }
+      a {
+        color: var(--blue-ink);
+        text-underline-offset: 0.2em;
+      }
+      a:focus-visible,
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
+      .skip {
+        position: absolute;
+        left: 12px;
+        top: -60px;
+        z-index: 10;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: var(--blue);
+        color: var(--on-blue);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .skip:focus {
+        top: 12px;
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .wrap {
+        width: min(1080px, calc(100% - 40px));
+        margin: auto;
+      }
+      header {
+        height: 84px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--ink);
+        font-size: 20px;
+        font-weight: 750;
+        letter-spacing: -0.03em;
+        text-decoration: none;
+      }
+      .brand img {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .nav a {
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .nav a:hover {
+        color: var(--blue-ink);
+        text-decoration: underline;
+      }
+      .nav .pill {
+        padding: 8px 14px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+      }
+      main {
+        padding-top: 56px;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 56px;
+        align-items: center;
+        padding: 24px 0 72px;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 18px;
+        color: var(--green);
+        font-size: 13px;
+        font-weight: 750;
+      }
+      .eyebrow::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(40px, 5.6vw, 68px);
+        line-height: 1;
+        letter-spacing: -0.055em;
+      }
+      .lead {
+        max-width: 34em;
+        margin: 22px 0 0;
+        color: var(--muted);
+        font-size: 18px;
+        line-height: 1.65;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+      }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 46px;
+        padding: 0 20px;
+        border: 1px solid var(--blue);
+        border-radius: 8px;
+        background: var(--blue);
+        color: var(--on-blue);
+        font-size: 15px;
+        font-weight: 750;
+        text-decoration: none;
+      }
+      .button:hover {
+        filter: brightness(1.08);
+      }
+      .button.secondary {
+        border-color: var(--line);
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 26px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .badges li {
+        padding: 5px 11px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        color: var(--muted);
+        font-size: 12.5px;
+        font-weight: 650;
+      }
+      .badges .preview {
+        color: var(--amber);
+      }
+      .shot {
+        margin: 0;
+      }
+      .shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--paper);
+        box-shadow: var(--shadow);
+      }
+      .shot figcaption {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      section {
+        scroll-margin-top: 24px;
+      }
+      .section-head {
+        max-width: 640px;
+        margin-bottom: 32px;
+      }
+      h2 {
+        margin: 0;
+        font-size: clamp(26px, 3.2vw, 36px);
+        letter-spacing: -0.04em;
+        line-height: 1.1;
+      }
+      .section-head p {
+        margin: 12px 0 0;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.65;
+      }
+      .features,
+      .shots,
+      .platforms,
+      .faq,
+      .safety {
+        padding: 72px 0 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .card {
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--paper);
+      }
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        letter-spacing: -0.02em;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .card .tag {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--soft);
+        color: var(--muted);
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+      .shots-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+      }
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--paper);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th,
+      td {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td {
+        color: var(--muted);
+        line-height: 1.55;
+      }
+      td:first-child {
+        color: var(--ink);
+        font-weight: 650;
+      }
+      .install {
+        margin-top: 72px;
+        padding: 40px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--paper);
+      }
+      .install > .section-head {
+        margin-bottom: 24px;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 22px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      .steps > li {
+        position: relative;
+        padding-left: 46px;
+        counter-increment: step;
+      }
+      .steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: -2px;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--blue);
+        color: var(--on-blue);
+        font-size: 14px;
+        font-weight: 800;
+      }
+      .steps h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+        letter-spacing: -0.02em;
+      }
+      .steps p {
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .fp {
+        display: block;
+        margin: 0 0 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--soft);
+        color: var(--ink);
+        font:
+          600 13px/1.5 ui-monospace,
+          "SFMono-Regular",
+          Menlo,
+          Consolas,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .codebox {
+        position: relative;
+      }
+      .code {
+        margin: 0;
+        padding: 20px 76px 20px 20px;
+        overflow-x: auto;
+        border-radius: 10px;
+        background: var(--code-bg);
+        color: var(--code-ink);
+        font:
+          13px/1.7 ui-monospace,
+          "SFMono-Regular",
+          Menlo,
+          Consolas,
+          monospace;
+        tab-size: 2;
+      }
+      .copy {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        min-height: 32px;
+        padding: 0 12px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #e8eaf4;
+        font: 700 12px/1 inherit;
+        cursor: pointer;
+      }
+      .copy:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+      .fine {
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .fine code,
+      .steps p code,
+      .card p code,
+      details p code {
+        font:
+          12.5px ui-monospace,
+          "SFMono-Regular",
+          Menlo,
+          Consolas,
+          monospace;
+      }
+      .safety-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      details {
+        border-bottom: 1px solid var(--line);
+      }
+      details:first-of-type {
+        border-top: 1px solid var(--line);
+      }
+      summary {
+        padding: 18px 4px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      details p {
+        max-width: 70ch;
+        margin: 0 0 18px;
+        padding: 0 4px;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.7;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px 24px;
+        margin-top: 80px;
+        padding: 24px 0 36px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 13px;
+      }
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 20px;
+      }
+      @media (max-width: 960px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 760px) {
+        .wrap {
+          width: min(100% - 32px, 540px);
+        }
+        header {
+          height: 70px;
+        }
+        .nav {
+          gap: 14px;
+          font-size: 13px;
+        }
+        .nav .hide-sm {
+          display: none;
+        }
+        main {
+          padding-top: 32px;
+        }
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 32px;
+          padding: 12px 0 48px;
+        }
+        .features,
+        .shots,
+        .platforms,
+        .faq,
+        .safety {
+          padding-top: 52px;
+        }
+        .grid,
+        .shots-grid,
+        .safety-grid {
+          grid-template-columns: 1fr;
+        }
+        .install {
+          margin-top: 52px;
+          padding: 24px 18px;
+        }
+        .steps > li {
+          padding-left: 0;
+          padding-top: 40px;
+        }
+        .steps > li::before {
+          top: 0;
+        }
+        .code {
+          font-size: 12px;
+        }
+      }
+    
+.sponsor-heart { color: #bf3989; }
+@media (prefers-color-scheme: dark) { .sponsor-heart { color: #db61a2; } }
+.pill.sponsor { display: inline-flex; align-items: center; gap: 6px; }
+.pill.sponsor:hover { border-color: #bf3989; }
+.support { margin: 72px 0 24px; padding: 36px 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); text-align: center; }
+.support h2 { margin: 0 0 10px; }
+.support p { max-width: 58ch; margin: 0 auto 22px; color: var(--muted); }
+.support p.small { margin: 16px auto 0; font-size: 14px; }
+.button.sponsor-cta { gap: 8px; }
+@media (max-width: 480px) { header { flex-wrap: wrap; row-gap: 10px; } .nav { flex-wrap: wrap; gap: 8px; } .nav .pill { padding: 7px 11px; } .nav a { font-size: 14px; } .support { padding: 28px 18px; } }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="./" aria-label="LedgerFlow home"
+          ><img src="./assets/icon.png" alt="" width="36" height="36" />LedgerFlow</a
+        >
+        <nav class="nav" aria-label="Main navigation">
+          <a class="hide-sm" href="#features">Features</a>
+          <a class="hide-sm" href="#screenshots">Screenshots</a>
+          <a href="#install">Run it</a>
+          <a class="hide-sm" href="#faq">FAQ</a>
+          <a class="pill" href="https://github.com/mikeholp87/ledgerflow">GitHub</a>
+          <a class="pill sponsor" href="https://github.com/sponsors/mikeholp87"><span class="sponsor-heart" aria-hidden="true">♥</span> Sponsor</a>
+        </nav>
+      </header>
+      <main id="content">
+        <section class="hero" aria-labelledby="hero-title">
+          <div>
+            <div class="eyebrow">Free and open source finance app for Linux</div>
+            <h1 id="hero-title">Double-entry finance, fully offline.</h1>
+            <p class="lead">
+              LedgerFlow is free, open source budgeting and double-entry bookkeeping software for
+              Linux. A real ledger sits under a friendly interface, and your data stays in an
+              encrypted vault on your computer. No account, no subscription, no telemetry.
+            </p>
+            <div class="actions">
+              <a class="button" href="#install">Run it from source</a>
+              <a class="button secondary" href="https://github.com/mikeholp87/ledgerflow">View on GitHub</a>
+            </div>
+            <ul class="badges" aria-label="Highlights">
+              <li>MIT licensed</li>
+              <li>Encrypted local vault</li>
+              <li>Works offline</li>
+              <li>Rust, Tauri and React</li>
+              <li class="preview">Early development</li>
+            </ul>
+          </div>
+          <figure class="shot">
+            <picture>
+                <source type="image/webp" srcset="./assets/dashboard-dark-640.webp 640w, ./assets/dashboard-dark-1280.webp 1280w" sizes="(max-width: 960px) calc(100vw - 40px), 560px" />
+                <img src="./assets/dashboard-dark-640.webp" width="640" height="391" fetchpriority="high" alt="LedgerFlow dashboard in the dark theme with net worth, income and expenses, and charts for net worth history and income versus expenses" />
+              </picture>
+            <figcaption>Dashboard, dark theme (synthetic demo data).</figcaption>
+          </figure>
+        </section>
 
-  <h2>Why double-entry bookkeeping for personal finance</h2>
-  <p>Most budgeting apps track a list of transactions. A double-entry ledger records every movement of money as equal debits and credits, so balances are derived from the entries and always add up. That is how accountants keep books, and it makes transfers, loans, refunds and multiple currencies reliable. LedgerFlow keeps that engine under a simple interface, so you can budget without learning accounting terms.</p>
+        <section id="what-is" class="features" aria-labelledby="what-is-title">
+          <div class="section-head">
+            <h2 id="what-is-title">What is LedgerFlow?</h2>
+            <p>
+              LedgerFlow is a free, open source desktop app for personal and small-business
+              finance. Every movement of money is recorded as balanced debits and credits, so
+              balances are derived from the entries and always add up. On top of that ledger sit
+              budgets, bills, savings goals, bank reconciliation, statement import, forecasts,
+              investments, invoicing and reports. Everything is stored in an encrypted vault file
+              on your own disk.
+            </p>
+            <p>
+              It is in early development: there is no installer yet, it is verified on Debian Linux
+              only, and the code has not had an independent security audit.
+            </p>
+          </div>
+        </section>
 
-  <h2 id="privacy">Offline and private</h2>
-  <p>LedgerFlow is offline-first budgeting software. It has no sign-up, no cloud sync and no analytics. Your vault is a local encrypted file, and backups stay on your disk. Bank and statement imports are not built yet, so today you enter transactions yourself.</p>
+        <section id="features" class="features" aria-labelledby="features-title">
+          <div class="section-head">
+            <h2 id="features-title">What works today</h2>
+            <p>
+              Five phases of the roadmap are built and tested. Bank sync is not, so you bring your
+              statements as files.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="card">
+              <h3>Double-entry ledger</h3>
+              <p>
+                Accounts, categories, payees and tags. Income, split expenses, refunds, transfers,
+                currency transfers with fees and loan payments. Edits keep a history, and voiding
+                posts a reversal.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Budgets</h3>
+              <p>
+                Category, zero-based, envelope, percentage, 50/30/20 and custom budgets, with
+                rollovers and suggestions from your history.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Bills, goals, reconciliation</h3>
+              <p>
+                A bills and subscriptions calendar, savings goals with what-if projections, and bank
+                reconciliation with an audited reopen.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Statement import and rules</h3>
+              <p>
+                Import CSV, OFX, QFX and QIF files, review before anything posts, skip duplicates,
+                roll a batch back, and categorise with rules.
+              </p>
+              <span class="tag">CSV · OFX · QFX · QIF</span>
+            </article>
+            <article class="card">
+              <h3>Reports</h3>
+              <p>
+                Eight reports with filters and drill-down, saved settings, and export to CSV, HTML
+                or XLSX. Charts come with table alternatives.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Forecasts and planning</h3>
+              <p>
+                A day-by-day cash-flow forecast, loan amortization and debt payoff, net worth
+                history, and retirement scenarios.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Investments</h3>
+              <p>
+                Holdings with FIFO tax lots, cost basis, realised and unrealised gains, using prices
+                you enter yourself.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Small-business invoicing</h3>
+              <p>
+                Clients, invoices with per-rate sales tax, payments, profit and loss, aging, and an
+                accountant export workbook.
+              </p>
+            </article>
+          </div>
+        </section>
 
-  <h2>Not built yet</h2>
-  <ul>
-    <li>Bank and statement imports (CSV, OFX, QFX, QIF), rules, invoices, forecasts and investments.</li>
-    <li>Installers for Linux and Windows, and a tested Windows build.</li>
-    <li>Undo and redo, bulk editing and saved searches.</li>
-  </ul>
-  <p>The full list is in the <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/ROADMAP.md">roadmap</a> and the <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/PROJECT_STATUS.md">project status</a>.</p>
+        <section id="screenshots" class="shots" aria-labelledby="shots-title">
+          <div class="section-head">
+            <h2 id="shots-title">Light and dark themes</h2>
+            <p>Follow your system theme, or switch from the command palette. Click a screenshot to enlarge it.</p>
+          </div>
+          <div class="shots-grid">
+            <figure class="shot">
+              <picture>
+                <source type="image/webp" srcset="./assets/budget-dark-640.webp 640w, ./assets/budget-dark-1280.webp 1280w" sizes="(max-width: 760px) calc(100vw - 32px), 528px" />
+                <img src="./assets/budget-dark-640.webp" width="640" height="391" loading="lazy" alt="LedgerFlow Budget Planner in the dark theme showing planned, actual and remaining amounts per category" />
+              </picture>
+              <figcaption>Budget Planner, dark theme (synthetic demo data).</figcaption>
+            </figure>
+            <figure class="shot">
+              <picture>
+                <source type="image/webp" srcset="./assets/dashboard-light-640.webp 640w, ./assets/dashboard-light-1280.webp 1280w" sizes="(max-width: 760px) calc(100vw - 32px), 528px" />
+                <img src="./assets/dashboard-light-640.webp" width="640" height="391" loading="lazy" alt="LedgerFlow dashboard in the light theme with summary tiles and two charts" />
+              </picture>
+              <figcaption>Dashboard, light theme (synthetic demo data).</figcaption>
+            </figure>
+            <figure class="shot">
+              <picture>
+                <source type="image/webp" srcset="./assets/forecast-dark-640.webp 640w, ./assets/forecast-dark-1280.webp 1280w" sizes="(max-width: 760px) calc(100vw - 32px), 528px" />
+                <img src="./assets/forecast-dark-640.webp" width="640" height="391" loading="lazy" alt="LedgerFlow cash flow forecast in the dark theme with a projected cash balance chart" />
+              </picture>
+              <figcaption>Cash Flow Forecast, dark theme (synthetic demo data).</figcaption>
+            </figure>
+            <figure class="shot">
+              <picture>
+                <source type="image/webp" srcset="./assets/reports-light-640.webp 640w, ./assets/reports-light-1280.webp 1280w" sizes="(max-width: 760px) calc(100vw - 32px), 528px" />
+                <img src="./assets/reports-light-640.webp" width="640" height="391" loading="lazy" alt="LedgerFlow Reports page in the light theme showing an income and expenses report" />
+              </picture>
+              <figcaption>Reports, light theme (synthetic demo data).</figcaption>
+            </figure>
+          </div>
+        </section>
 
-  <h2 id="run">Run it from source</h2>
-  <p>You need Rust, Node.js and pnpm. On Debian or Ubuntu, the setup script checks the prerequisites and installs nothing.</p>
-<pre><code>git clone https://github.com/mikeholp87/ledgerflow.git
+        <section id="compare" class="features" aria-labelledby="compare-title">
+          <div class="section-head">
+            <h2 id="compare-title">How does LedgerFlow compare with other finance software?</h2>
+            <p>
+              None of these is a drop-in replacement for another. LedgerFlow is the newest, and the
+              only one here that is not yet audited or packaged.
+            </p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Tool</th><th scope="col">Type</th><th scope="col">Good fit when</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>LedgerFlow</td><td>Desktop app, encrypted local vault</td><td>You want an offline double-entry ledger with budgets, forecasts and invoicing in one app, with no account.</td></tr>
+                <tr><td>GnuCash</td><td>Desktop accounting program</td><td>You want a long-established double-entry program.</td></tr>
+                <tr><td>Firefly III</td><td>Self-hosted web app</td><td>You are happy to run a server and use a web interface.</td></tr>
+                <tr><td>Actual Budget</td><td>Local-first budgeting app</td><td>You mainly want envelope budgeting rather than a full ledger.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="platforms" class="platforms" aria-labelledby="platforms-title">
+          <div class="section-head">
+            <h2 id="platforms-title">Supported platforms</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Platform</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Debian Linux, amd64</td>
+                  <td>Built, tested and run from source. This is the only platform it has been verified on.</td>
+                </tr>
+                <tr>
+                  <td>Windows</td>
+                  <td>Designed for it, with a setup script. Untested.</td>
+                </tr>
+                <tr>
+                  <td>Installers</td>
+                  <td>None yet. No deb, AppImage, rpm or Windows installer, and nothing is signed.</td>
+                </tr>
+                <tr>
+                  <td>Bank sync</td>
+                  <td>Not built. Import statement files (CSV, OFX, QFX, QIF) instead.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="install" class="install" aria-labelledby="install-title">
+          <div class="section-head">
+            <h2 id="install-title">Run it from source</h2>
+            <p>
+              There is no installer yet. You need Rust, Node.js and pnpm. The setup script checks
+              the prerequisites on Debian or Ubuntu and installs nothing.
+            </p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Get the code and check prerequisites</h3>
+              <div class="codebox">
+                <pre class="code" tabindex="0"><code>git clone https://github.com/mikeholp87/ledgerflow.git
 cd ledgerflow
-bash scripts/setup-debian.sh
-pnpm install
+bash scripts/setup-debian.sh</code></pre>
+              </div>
+            </li>
+            <li>
+              <h3>Install and start the app</h3>
+              <div class="codebox">
+                <pre class="code" tabindex="0"><code>pnpm install
 pnpm tauri dev</code></pre>
-  <p>It includes a separate synthetic demo vault, so you can try the app without entering your own data.</p>
+              </div>
+              <p class="fine">
+                Choose <strong>Explore the demo</strong> on the first screen to open a separate
+                vault of synthetic sample data, so you can look around without entering your own.
+                Windows has <code>scripts/setup-windows.ps1</code>, which is not yet tested.
+              </p>
+            </li>
+          </ol>
+        </section>
 
-  <h2>Questions</h2>
-  <h3>Is LedgerFlow free?</h3>
-  <p>Yes. It is open source under the MIT license, with no account or subscription.</p>
-  <h3>Does it work on Windows?</h3>
-  <p>It is designed for Linux and Windows, but only Debian Linux has been tested so far. A Windows setup script exists and has not been verified.</p>
-  <h3>Is it a replacement for YNAB or GnuCash?</h3>
-  <p>Not yet. It covers manual bookkeeping, budgeting, bills, goals, reconciliation and reports. Importing from your bank is the main missing piece.</p>
-  <h3>Is my data safe?</h3>
-  <p>Your data is encrypted at rest in a local vault and never leaves your computer. The code has not been independently audited, so read <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/SECURITY.md">the security notes</a> before relying on it for anything important.</p>
-</main>
-<footer>
-  <div>
-    <p>LedgerFlow is built by <a href="https://github.com/mikeholp87">Mike Holp</a> and released under the MIT license. <a href="https://mikeholp87.github.io/">More open source apps</a> · <a href="https://github.com/mikeholp87/ledgerflow/issues">Report an issue</a></p>
-  </div>
-</footer>
-</body>
+        <section id="safety" class="safety" aria-labelledby="safety-title">
+          <div class="section-head">
+            <h2 id="safety-title">Private and careful by design</h2>
+          </div>
+          <div class="safety-grid">
+            <article class="card">
+              <h3>Encrypted, local only</h3>
+              <p>
+                Your vault is an encrypted SQLCipher file with passphrase change, auto-lock and
+                daily verified backups. There is no sign-up, no cloud sync and no analytics.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Exact money, no guessing</h3>
+              <p>
+                Amounts are exact integers, never floats. A missing exchange rate is flagged, never
+                guessed, and a void posts a reversal instead of deleting history.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Honest about its limits</h3>
+              <p>
+                Not independently audited, Debian only, no installer. Read the
+                <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/SECURITY.md">security notes</a> and the
+                <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/PROJECT_STATUS.md">project status</a> before you trust it.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section id="faq" class="faq" aria-labelledby="faq-title">
+          <div class="section-head">
+            <h2 id="faq-title">Questions</h2>
+          </div>
+          <details>
+            <summary>Is LedgerFlow ready to hold my only financial records?</summary>
+            <p>
+              Not yet. It is in early development, has not had an independent security audit and has
+              only been verified on Debian Linux. Keep your existing records alongside it, take
+              backups, and try the demo vault first.
+            </p>
+          </details>
+          <details>
+            <summary>Is LedgerFlow free?</summary>
+            <p>
+              Yes. It is open source under the MIT license, with no account, subscription or
+              telemetry.
+            </p>
+          </details>
+          <details>
+            <summary>Can it connect to my bank?</summary>
+            <p>
+              No. Bank sync is not built. You can import statements as CSV, OFX, QFX or QIF files,
+              review them, and roll an import back if it looks wrong.
+            </p>
+          </details>
+          <details>
+            <summary>Does it work on Windows?</summary>
+            <p>
+              It is designed for Linux and Windows, but only Debian Linux has been tested. A Windows
+              setup script exists and has not been verified.
+            </p>
+          </details>
+          <details>
+            <summary>What if I lose my passphrase?</summary>
+            <p>
+              The vault is encrypted with your passphrase and cannot be opened without it. LedgerFlow
+              asks you to acknowledge this when you create a vault, so keep the passphrase somewhere
+              safe.
+            </p>
+          </details>
+          <details>
+            <summary>Is it a replacement for YNAB or GnuCash?</summary>
+            <p>
+              Not yet. It covers manual bookkeeping, budgeting, bills, goals, reconciliation,
+              statement import, forecasts and invoicing, but it is newer, unaudited and has no
+              installer or bank sync.
+            </p>
+          </details>
+          <details>
+            <summary>Where do I report a bug?</summary>
+            <p>
+              Open an issue on <a href="https://github.com/mikeholp87/ledgerflow/issues">GitHub</a>.
+            </p>
+          </details>
+        </section>
+
+        <section id="support" class="support" aria-labelledby="support-title">
+          <h2 id="support-title"><span class="sponsor-heart" aria-hidden="true">♥</span> Support LedgerFlow</h2>
+          <p>LedgerFlow is free and open source. If it saves you time, sponsoring helps me keep fixing bugs, answering issues and shipping updates. Every bit helps, and you can stop any time.</p>
+          <a class="button secondary sponsor-cta" href="https://github.com/sponsors/mikeholp87"><span class="sponsor-heart" aria-hidden="true">♥</span> Sponsor on GitHub</a>
+          <p class="small">Can't sponsor? A star on <a href="https://github.com/mikeholp87/ledgerflow">GitHub</a> also helps other people find it.</p>
+        </section>
+      </main>
+      <footer>
+        <span>LedgerFlow is free and open source under the MIT license.</span>
+        <nav aria-label="Footer">
+          <a href="https://github.com/mikeholp87/ledgerflow">GitHub</a>
+          <a href="https://github.com/sponsors/mikeholp87"><span class="sponsor-heart" aria-hidden="true">♥</span> Sponsor</a>
+          <a href="https://github.com/mikeholp87/ledgerflow/blob/main/LICENSE">License</a>
+          <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/ROADMAP.md">Roadmap</a>
+          <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/PROJECT_STATUS.md">Project status</a>
+          <a href="https://github.com/mikeholp87/ledgerflow/blob/main/docs/SECURITY.md">Security</a>
+          <a href="https://mikeholp87.github.io/">More apps</a>
+          <a href="https://www.ai-automation-station.com/">AI Automation Station</a>
+        </nav>
+      </footer>
+    </div>
+    <p id="copy-status" class="visually-hidden" role="status" aria-live="polite"></p>
+    <script>
+      var copyStatus = document.getElementById("copy-status");
+      document.querySelectorAll(".codebox").forEach(function (box) {
+        var code = box.querySelector("code");
+        if (!code || !navigator.clipboard) return;
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "copy";
+        button.textContent = "Copy";
+        button.setAttribute("aria-label", "Copy commands to clipboard");
+        button.addEventListener("click", function () {
+          navigator.clipboard.writeText(code.textContent).then(function () {
+            button.textContent = "Copied";
+            copyStatus.textContent = "Commands copied to clipboard";
+            setTimeout(function () {
+              button.textContent = "Copy";
+              copyStatus.textContent = "";
+            }, 1800);
+          });
+        });
+        box.appendChild(button);
+      });
+    </script>
+  <style data-lightbox>
+  .lb-trigger { cursor: zoom-in; }
+  .lb-trigger:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  html.lb-open { overflow: hidden; }
+  dialog.lb { border: 0; padding: 0; background: transparent; color: #fff; width: 100vw; height: 100vh; max-width: none; max-height: none; overflow: hidden; }
+  dialog.lb::backdrop { background: rgba(0, 0, 0, 0.88); }
+  .lb-stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 100%; padding: 56px 16px 20px; box-sizing: border-box; }
+  .lb-img { display: block; max-width: min(96vw, 1800px); max-height: calc(100vh - 128px); width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); background: #111; }
+  .lb-caption { max-width: min(92vw, 900px); margin: 0; text-align: center; font-size: 15px; line-height: 1.45; color: #eee; }
+  .lb-count { font-size: 13px; color: #bbb; }
+  .lb-btn { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.16); color: #fff; font: 28px/1 system-ui, sans-serif; cursor: pointer; }
+  .lb-btn:hover { background: rgba(255, 255, 255, 0.28); }
+  .lb-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .lb-close { top: 12px; right: 12px; }
+  .lb-prev { left: 12px; top: 50%; transform: translateY(-50%); }
+  .lb-next { right: 12px; top: 50%; transform: translateY(-50%); }
+  .lb-single .lb-prev, .lb-single .lb-next, .lb-single .lb-count { display: none; }
+  @media (max-width: 640px) { .lb-prev, .lb-next { top: auto; bottom: 12px; transform: none; } .lb-stage { padding-bottom: 68px; } }
+</style>
+<script data-lightbox>
+  (() => {
+    const imgs = [...document.querySelectorAll('figure.shot img, figure.workspace img')];
+    if (!imgs.length || typeof HTMLDialogElement !== 'function') return;
+
+    // Largest image available for a screenshot: the biggest srcset candidate that applies, else the plain src.
+    const largest = (img) => {
+      const link = img.closest('a[href]');
+      if (link && /\.(png|jpe?g|webp|avif|gif)(\?|$)/i.test(link.getAttribute('href'))) return link.href;
+      const sets = [];
+      const pic = img.closest('picture');
+      if (pic) for (const s of pic.querySelectorAll('source[srcset]')) if (!s.media || matchMedia(s.media).matches) sets.push(s.getAttribute('srcset'));
+      if (img.getAttribute('srcset')) sets.push(img.getAttribute('srcset'));
+      let best = { w: 0, url: img.currentSrc || img.src };
+      for (const set of sets) for (const part of set.split(',')) {
+        const [url, size] = part.trim().split(/\s+/);
+        const w = parseInt(size, 10) || 0;
+        if (url && w > best.w) best = { w, url: new URL(url, document.baseURI).href };
+      }
+      return best.url;
+    };
+    const captionOf = (img) => img.closest('figure')?.querySelector('figcaption')?.textContent.trim() || '';
+
+    const dlg = document.createElement('dialog');
+    dlg.className = 'lb';
+    dlg.setAttribute('aria-label', 'Screenshot viewer');
+    dlg.innerHTML = '<div class="lb-stage"><button type="button" class="lb-btn lb-close" aria-label="Close">&times;</button><button type="button" class="lb-btn lb-prev" aria-label="Previous screenshot">&lsaquo;</button><img class="lb-img" alt=""><p class="lb-caption"></p><span class="lb-count" aria-live="polite"></span><button type="button" class="lb-btn lb-next" aria-label="Next screenshot">&rsaquo;</button></div>';
+    document.body.append(dlg);
+    const $ = (s) => dlg.querySelector(s);
+    const view = $('.lb-img'), cap = $('.lb-caption'), count = $('.lb-count');
+    let index = 0, opener = null, token = 0;
+    dlg.classList.toggle('lb-single', imgs.length < 2);
+
+    const show = (i) => {
+      index = (i + imgs.length) % imgs.length;
+      const img = imgs[index], url = largest(img), mine = ++token;
+      view.alt = img.alt;
+      view.src = img.currentSrc || img.src; // thumbnail first, so the box opens instantly
+      const hi = new Image();
+      hi.onload = () => { if (mine === token) view.src = url; };
+      hi.src = url;
+      cap.textContent = captionOf(img);
+      cap.hidden = !cap.textContent;
+      count.textContent = imgs.length > 1 ? `${index + 1} / ${imgs.length}` : '';
+      for (const n of [imgs[(index + 1) % imgs.length], imgs[(index - 1 + imgs.length) % imgs.length]]) new Image().src = largest(n);
+    };
+    const open = (i, from) => { opener = from; show(i); document.documentElement.classList.add('lb-open'); dlg.showModal(); $('.lb-close').focus(); };
+
+    imgs.forEach((img, i) => {
+      img.classList.add('lb-trigger');
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-haspopup', 'dialog');
+      img.setAttribute('aria-label', 'View larger: ' + (img.alt || 'screenshot'));
+      img.addEventListener('click', (e) => { e.preventDefault(); open(i, img); });
+      img.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(i, img); } });
+    });
+    $('.lb-close').addEventListener('click', () => dlg.close());
+    $('.lb-prev').addEventListener('click', () => show(index - 1));
+    $('.lb-next').addEventListener('click', () => show(index + 1));
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.classList.contains('lb-stage')) dlg.close(); });
+    dlg.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); show(index - 1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(index + 1); }
+    });
+    dlg.addEventListener('close', () => { document.documentElement.classList.remove('lb-open'); view.removeAttribute('src'); opener?.focus(); });
+  })();
+</script>
+  </body>
 </html>
