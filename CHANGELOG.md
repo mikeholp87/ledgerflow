@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — unreleased (Phase 4: advanced planning)
+- Loans: exact amortization, extra-payment what-if, next-payment split estimate, calculator; debt payoff planner (avalanche / snowball / minimum-only comparison)
+- Asset valuations (visible adjustments against a Valuation Adjustments equity account) and month-end net-worth history with breakdown
+- Cash-flow forecast with shortfall warnings, assumptions list and one-off items
+- Investments: securities, prices, FIFO lots, cost basis, realised/unrealised gains, mark-to-market
+- Retirement scenarios: projection, exact spending and saving solvers, sensitivity, saved plans
+- Schema v4–v7; 25 IPC commands; five new pages
+- Fix: intermittent vault-creation failure from a SQLCipher first-use race
+
 ## 0.3.0 — unreleased (Phase 3: imports and automation)
 - New `importers` crate: CSV (mapping, suggestions, saved profiles), OFX/QFX (SGML + XML), QIF; exact amounts, no silent rounding
 - Schema v3 (`0003_imports`): import batches/rows/links with a partial unique index on (account, institution id), profiles, rules; tested v1→v3 upgrade

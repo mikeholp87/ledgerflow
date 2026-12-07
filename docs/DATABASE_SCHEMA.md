@@ -1,4 +1,4 @@
-# Database schema (v3)
+# Database schema (v7)
 
 SQLCipher 4.20 (AES-256, page HMAC, PBKDF2-HMAC-SHA512 256k iterations by SQLCipher default), WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`. Source: `crates/database/migrations/0001_core.sql`.
 
@@ -29,4 +29,7 @@ Upgrade path tested: a real v1 vault opens, gets a verified `<vault>.pre-migrati
 `import_batches` (file name + SHA-256, target account, status staged/committed/rolled_back/discarded, statement balance, parse errors/warnings, rollback reason) · `import_rows` (one per statement line: parsed fields, fingerprint, status, matched entry, decision, category/transfer/tags/splits, created entry, undo data) · `import_links` (statement line ↔ ledger entry; **partial UNIQUE (account_id, external_id) WHERE active** is the database guarantee that an institution id is never posted twice; deactivated on rollback) · `import_profiles` (saved CSV mappings) · `transaction_rules` (conditions/actions as JSON validated in Rust). Staging tables never affect balances.
 Upgrade path tested: v1 vault → v3 keeps data and writes `<vault>.pre-migration-v1.lfbackup`.
 
-Planned tables (not yet created): loans, securities/lots, invoices/clients, attachments, bank connections.
+## Schema v4–v7 (Phase 4)
+`0004_loans`: `loan_terms` (one row per liability account: original principal, APR text, term, optional contract payment, first payment date, extra monthly). `0005_valuations`: `account_valuations` (value, delta posted, linked adjustment entry, voided flag). `0006_investments`: `securities`, `security_prices` (decimal text, one per day), `holdings` (brokerage account × security → its own asset account), `investment_txns` (buy/sell with quantity, price, fee, gross, linked entry, voided), `investment_lots` (remaining quantity and cost; FIFO), `lot_disposals` (cost and net proceeds per lot per sale). `0007_retirement`: `retirement_scenarios` (JSON inputs). Only valuations and trades create ledger entries; loans, forecast and retirement are derived/planning only. The "Valuation Adjustments" equity account is created lazily (no migration), because `init_chart` skips existing vaults.
+
+Planned tables (not yet created): invoices/clients, attachments, bank connections.

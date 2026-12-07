@@ -41,4 +41,13 @@
 | 37 | Rules run only on lines being imported; regex uses the linear-time `regex` crate with size limits | Rules can't rewrite posted history; a hostile or careless pattern can't hang the app. |
 | 38 | XLSX via `rust_xlsxwriter` (MIT/Apache); PDF not implemented | Text as string cells (no formula execution); PDF needs font embedding for non-Latin payees, so printing the HTML report is the honest option for now. |
 | 39 | `0003_imports.sql` was edited (one index added, then removed) before it was ever pushed or applied | Pre-release only; applied migrations remain immutable after release. |
-
+| 40 | Loan, forecast and retirement modules are pure projections; only valuations and trades write the ledger | A what-if can never change a balance; real events stay ordinary, auditable entries. |
+| 41 | Valuations post a visible adjustment against a dedicated equity account, created lazily | Net worth and history stay derived from postings (no off-ledger numbers); `init_chart` is idempotent and skips existing vaults, so a migration-free lazy create is the compatible route. |
+| 42 | Gains and losses (realised or not) are valuation changes, not income; realised gain per lot is reported separately | Income/expense reports and budgets aren't distorted by market moves; the cost basis and FIFO gain are still exact for reference. |
+| 43 | Each holding is its own asset account | Investments appear in net worth, history and account lists with no special-casing in the balance code. Trade-off: more accounts in the list. |
+| 44 | Valuations and trades must be date-ordered; only the latest of each can be voided | Each is measured against the balance at its date, so out-of-order edits would silently invalidate later ones. |
+| 45 | Retirement is a deterministic projection, not a Monte Carlo simulation | Every figure is checkable by hand and reproducible; the app never implies it predicts markets. Sensitivity rows show the effect of different returns. |
+| 46 | "Money lasts through age N" funds ages retirement..=N | Explicit and tested (21 years for 65→85), instead of an off-by-one the user can't see. |
+| 47 | Quantities and prices are validated as plain decimals (no exponents/signs/separators) | Same strictness as money parsing; `1e3` is refused rather than interpreted. |
+| 48 | SQLCipher's crypto provider is initialised once on a throwaway connection before the first keyed open | Removes an intermittent first-use race (~1 in 3 parallel test runs failed before; 0 of 40 after). |
+| 49 | Migrations 0004-0007 are one per slice and were not edited after commit | Keeps the "applied migrations are immutable" rule intact from here on. |

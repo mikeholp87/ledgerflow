@@ -1,15 +1,15 @@
-# Handoff (session 3 → next)
+# Handoff (session 4 → next)
 
 Read `CLAUDE.md`, then `docs/PROJECT_STATUS.md`. Everything below is verified unless marked.
 
 ## Where things are
-- Rust: `crates/finance-core`, `crates/database` (migrations `0001_core.sql`, `0002_planning.sql`, `0003_imports.sql`), **`crates/importers`** (pure CSV/OFX/QFX/QIF parsers: bytes in, `ParsedStatement` out; no DB, no I/O), `crates/ledger` (`tx.rs` builders, `journal.rs` write path, `balances.rs`, `register.rs`, `budget.rs`, `recurring.rs`, `goals.rs`, `reconcile.rs`, `reports.rs`, `dateutil.rs`, **`import.rs` (stage/review/commit/rollback), `rules.rs`, `xlsx.rs`**, `demo.rs`, `examples/bench.rs`, `examples/import_bench.rs`), `src-tauri/src/{commands,state,error,main,ipc_tests}.rs`.
-- Frontend: `src/features/{onboarding,dashboard,accounts,transactions,budget,bills,goals,reconcile,reports,imports,rules,settings,roadmap}`, `src/components` (Shell, Chart lazy ECharts, CommandPalette, ui/), `src/lib/{ipc,money,dates,types}.ts`, `src/stores`.
+- Rust: `crates/finance-core`, `crates/database` (migrations `0001_core.sql`, `0002_planning.sql`, `0003_imports.sql`, `0004_loans.sql`, `0005_valuations.sql`, `0006_investments.sql`, `0007_retirement.sql`), **`crates/importers`** (pure CSV/OFX/QFX/QIF parsers: bytes in, `ParsedStatement` out; no DB, no I/O), `crates/ledger` (`tx.rs` builders, `journal.rs` write path, `balances.rs`, `register.rs`, `budget.rs`, `recurring.rs`, `goals.rs`, `reconcile.rs`, `reports.rs`, `dateutil.rs`, `import.rs`, `rules.rs`, `xlsx.rs`, **`loans.rs` (amortization + debt planner), `valuation.rs` (valuations + net-worth history), `forecast.rs`, `investments.rs` (lots/positions), `retirement.rs`**, `demo.rs`, `examples/bench.rs`, `examples/import_bench.rs`), `src-tauri/src/{commands,state,error,main,ipc_tests}.rs`.
+- Frontend: `src/features/{onboarding,dashboard,accounts,transactions,budget,bills,goals,reconcile,reports,imports,rules,debt,networth,forecast,investments,retirement,settings,roadmap}`, `src/components` (Shell, Chart lazy ECharts, CommandPalette, ui/), `src/lib/{ipc,money,dates,types}.ts`, `src/stores`.
 - Tests: `crates/*/src/tests.rs`, `crates/ledger/tests/`, `src/**/*.test.ts(x)`, `e2e/`. CI: `.github/workflows/`.
 
 ## How to add a feature (pattern)
 1. Pure/domain logic + SQL in `crates/ledger` with tests (acceptance + property where money moves).
-2. New table/column → **new** numbered migration (next is `0004`); never edit `0001`–`0003` once released (0003 was edited during Phase 3 development before any push). Add a v(n-1)→v(n) upgrade test like `v1_vault_upgrades_to_current_schema…`.
+2. New table/column → **new** numbered migration (next is `0004`); never edit `0001`–`0007` once released (0003 was edited during Phase 3 development before any push). Add a v(n-1)→v(n) upgrade test like `v1_vault_upgrades_to_current_schema…`.
 3. Typed command in `src-tauri/src/commands.rs`, register in `main.rs`; mirror the type in `src/lib/types.ts` and wrapper in `ipc.ts` (JS arg names are camelCase of Rust param names).
 4. UI + Vitest/e2e; update docs and `PROJECT_STATUS.md`.
 
@@ -29,8 +29,13 @@ Read `CLAUDE.md`, then `docs/PROJECT_STATUS.md`. Everything below is verified un
 - Statement files are only read from a path chosen in the Rust file dialog (`choose_file` → `open_statement`) and re-validated in `read_statement`.
 - The repo folder was renamed `moneydesk` → `ledgerflow` to match GitHub; old `/home/mikeh/Projects/moneydesk` paths in old logs/memory are stale.
 
+- **Phase 4 model:** planning modules (`loans`, `forecast`, `retirement`) are pure projections that never write the ledger. `valuation::record` and `investments::{buy,sell}` do write, always as ordinary balanced entries: valuations post against the "Valuation Adjustments" equity account (created lazily by `valuation::valuation_account`, since `init_chart` is idempotent and skips vaults that already have a chart); each holding is its own asset account (`holdings` table). Gains therefore reach net worth through equity, never income. Trades and valuations must be date-ordered per holding/account because each is measured against the balance at its date.
+- Quantities are exact decimals validated as plain numbers (no exponents); money is minor units; every rounding is half-even and explicit. Solvers (`max_sustainable_spending`, `additional_contribution_needed`) are binary searches over the same projection function and are tested to be exact at the boundary (success at N, failure at N+1).
+- **Flaky-test lesson:** a failure inside the shared test `setup()` was an intermittent SQLCipher first-use race, not a test problem (see `database::vault::init_crypto_once`). When a suite fails once and passes on rerun, loop it before dismissing it.
+- When a nav test asserts that a page is *not* built, update its list as pages ship (`e2e/phase2.spec.ts`).
+
 ## Git
-Local commits on `main` (tracking `origin` = github.com/mikeholp87/ledgerflow). Phases 1 and 2 are pushed. The Phase 3 commits are **not pushed** — ask the user before pushing.
+Local commits on `main` (tracking `origin` = github.com/mikeholp87/ledgerflow). Phases 1-3 are pushed. The Phase 4 commits are **not pushed** — ask the user before pushing.
 
 ## Recommended next steps
-See PROJECT_STATUS "Remaining tasks". Try real bank files first (see PROJECT_STATUS), then Phase 4.
+See PROJECT_STATUS "Remaining tasks". Build and launch the release and click through the new pages; try real bank files; then Phase 5.
