@@ -1,4 +1,4 @@
-# Database schema (v1)
+# Database schema (v2)
 
 SQLCipher 4.20 (AES-256, page HMAC, PBKDF2-HMAC-SHA512 256k iterations by SQLCipher default), WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`. Source: `crates/database/migrations/0001_core.sql`.
 
@@ -21,4 +21,8 @@ exchange_rates · application_settings · audit_events · schema_migrations
 - **Retention/deletion:** posted rows are never deleted; categories/accounts/payees are archived/aliased. Backups pruned only by retention setting and only `ledgerflow-*.lfbackup`.
 - **Migrations:** forward-only, checksummed in `schema_migrations`; a newer DB than the app refuses to open; before applying pending migrations to an existing vault a verified backup `<vault>.pre-migration-vN.lfbackup` is written; a failing migration rolls back and the file is never recreated.
 
-Planned tables (not yet created): budgets, recurring schedules, reconciliations, goals, loans, securities/lots, invoices/clients, import batches, rules, attachments, bank connections, saved reports.
+## Schema v2 (`0002_planning.sql`)
+`budgets` · `budget_allocations (budget, category, period_key, planned_minor ≥ 0, percent)` · `category_buckets` · `recurring_schedules` · `schedule_price_changes` · `scheduled_occurrences` (UNIQUE idempotency key and (schedule, due_date); CHECK posted ⇔ entry_id set) · `savings_goals` · `goal_allocations` (earmarks) · `goal_events` (progress history) · `reconciliations` (partial UNIQUE index: one in-progress per account) · `reconciliation_items` · `saved_reports`. Planning rows never reference ledger balances; occurrences/reconciliations link to entries/postings by id only.
+Upgrade path tested: a real v1 vault opens, gets a verified `<vault>.pre-migration-v1.lfbackup`, migrates to v2 and keeps its data.
+
+Planned tables (not yet created): loans, securities/lots, invoices/clients, import batches, rules, attachments, bank connections.

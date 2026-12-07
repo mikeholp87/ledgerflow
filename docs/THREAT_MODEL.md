@@ -15,3 +15,5 @@
 | Unlocked-machine compromise | Auto-lock | Out of scope: keyloggers, memory scraping, malware |
 | Supply chain | Audit/deny in CI, lockfiles, vendored crypto source | Unaudited transitive deps |
 | Data exfiltration by the app | No network code | — |
+| Malicious payee/memo text exported to CSV (formula injection) | Text cells sanitised; HTML export escaped, script-free, CSP | Spreadsheet apps that ignore the apostrophe convention |
+| Duplicate/phantom bill payments | Idempotency keys, drafts are not payments, no outbound payments exist | — |

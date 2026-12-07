@@ -20,3 +20,14 @@
 | 16 | e2e uses a fake in-page backend | Fast UI/a11y checks; Rust covered by its own tests; native smoke separately. |
 | 17 | Flow metrics valued at period-end rate | Simple, documented; per-transaction historical valuation is future work. |
 | 18 | Debug builds only verified natively; release built once for metrics | Packaging (deb/AppImage/msi/nsis) is Phase 7. |
+| 19 | Budgets/schedules/goals are planning tables that never write ledger rows | Switching methods or deleting a plan can't corrupt the books; only `confirm`/reconciliation adjustments create entries, visibly. |
+| 20 | Envelope "unassigned" = budgetable cash − Σ envelopes; allocations that would make it negative are rejected | Prevents creating money; consistent with card spending/payments (card payment is a transfer). |
+| 21 | Overspent envelopes carry negative (not auto-reset) | Explicit and auditable; the user decides how to cover it. |
+| 22 | Recurring occurrences are drafts with an idempotency key; auto-post is opt-in per schedule and never for variable bills | A scheduled bill is never "paid" by itself; duplicate generation is impossible. |
+| 23 | Month-end rule: keep anchor day, clamp to last day, compute from anchor (no drift) | Predictable (Jan 31 → Feb 28 → Mar 31). |
+| 24 | Dates have no time zone; UI supplies "today" | Avoids tz-shift bugs for bills due on a calendar day. |
+| 25 | Goal allocations are earmarks bounded by account balance | One balance can't fund two goals; no fake "transfers". |
+| 26 | Reconciliation closes differences only with a visible, documented adjustment entry; reopen = latest only, with reason, audited | No hidden balancing entries (brief §15). |
+| 27 | Report export dialog is opened from Rust; CSV sanitises text cells only; HTML is script-free | Webview never supplies a file path; spreadsheet formula injection neutralised without corrupting numbers (a test caught the first version sanitising negatives). |
+| 28 | XLSX/PDF exports deferred to Phase 3 | CSV/HTML cover Phase 2; avoids heavy dependencies before need. |
+| 29 | IPC tested end-to-end with Tauri's mock runtime | Verifies argument naming/serialisation for every command against the real backend. |

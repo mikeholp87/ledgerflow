@@ -24,6 +24,7 @@ ledger.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+tauri = { workspace = true, features = ["test"] }
 
 [lints]
 workspace = true

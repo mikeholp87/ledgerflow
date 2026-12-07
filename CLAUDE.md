@@ -6,7 +6,7 @@ Product name **LedgerFlow**; repository name `moneydesk`. Read `docs/PROJECT_STA
 ## Architecture (one line each; details in docs/ARCHITECTURE.md)
 - `crates/finance-core` — `Currency`, `Money` (i64 minor units), `RoundingPolicy`; `rust_decimal` for rates. No floats.
 - `crates/database` — SQLCipher vault (open/create/rekey), forward-only migrations, verified backup/restore archive.
-- `crates/ledger` — double-entry engine: accounts/categories/payees/tags, entry builders, edit/void with revisions, balances, register, dashboard metrics, rates, demo seed.
+- `crates/ledger` — double-entry engine: accounts/categories/payees/tags, entry builders, edit/void with revisions, balances, register, dashboard metrics, rates, demo seed, **budgets, recurring schedules, goals, reconciliation, reports**.
 - `src-tauri` — typed IPC commands, vault state, auto-lock, auto-backup. **Only** bridge to the webview.
 - `src/` — React UI. Presents and collects; never decides financial truth.
 
@@ -19,6 +19,9 @@ Product name **LedgerFlow**; repository name `moneydesk`. Read `docs/PROJECT_STA
 6. Never value a missing exchange rate as 0 or 1:1; report it (`missing_rates`).
 7. Rounding is always explicit (`RoundingPolicy`). Parsing user amounts never rounds silently.
 8. Transfers and card/loan principal repayments must never appear as income/expense.
+9. Budgets, schedules and goals are planning records: they never write ledger rows. A scheduled bill is a draft until a real transaction is recorded; never initiate payments.
+10. Reconciliation differences are closed only by a visible, documented adjustment entry; reopening is audited.
+11. Every new IPC command needs a call in `src-tauri/src/ipc_tests.rs` using the TS client's camelCase argument names.
 
 ## Security rules
 - No arbitrary SQL/shell/filesystem exposure to the webview; add a **typed** command instead. Keep `capabilities/default.json` minimal (`core:default`).
@@ -45,7 +48,7 @@ Note: in this environment a shell hook rewrites `cargo`/`npx` output; use `rtk p
 
 ## Conventions
 - Rust: `unsafe` forbidden; `unwrap/expect/indexing` warn-level (allowed in tests). Errors are typed (`thiserror`) and map to stable `CmdError.code`s.
-- Migrations: **append only** under `crates/database/migrations/`; never edit an applied one (checksummed). Pre-1.0 caveat: `0001` was edited before any release.
+- Migrations: **append only** (next is `0003`; add a vN→vN+1 upgrade test) under `crates/database/migrations/`; never edit an applied one (checksummed). Pre-1.0 caveat: `0001` was edited before any release.
 - Dependencies: check licence (`cargo deny`), advisories (`cargo audit`), maintenance. TypeScript is pinned to 5.9.x (typescript-eslint support); TanStack Table to v8.
 - UI: Tailwind tokens in `src/styles/index.css`; components in `src/components/ui`. Every control needs a label; every chart needs a table alternative.
 - Do not show unfinished features as working navigation; list them on the Roadmap page.

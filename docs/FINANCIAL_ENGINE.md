@@ -34,3 +34,36 @@ Edit: snapshot (JSON) of the old state → `transaction_revisions` (append-only,
 
 ## Known limits
 No realized/unrealized FX gain reporting; no per-transaction historical valuation of flows; no budgets/recurring/reconciliation workflow yet (reconciled status is protected but only settable by the future reconciliation feature).
+
+---
+
+# Phase 2 additions
+
+## Budgets (`ledger::budget`)
+Budgets are **planning records** (tables `budgets`, `budget_allocations`, `category_buckets`). They never create ledger rows, and switching a budget's method only re-interprets the same stored amounts (tested: ledger snapshot unchanged across all six methods).
+- **Periods:** monthly (`YYYY-MM`), annual (`YYYY`, calendar year) or custom (one fixed date range). Scope filters actuals by entry classification: `all`, `personal`, `business`.
+- **Actuals:** expense = debit − credit on the category; income = −(debit − credit). Valued in the budget currency at the period's end rate (month-end rate for rollover history); missing rate → excluded and listed in `missing_rates`.
+- **Rollover (monthly):** `none` · `unused` (carry only positive leftovers) · `all` (carry overspending too). `available = carried_in + planned − actual`. Carry is computed month by month from `start_period`.
+- **Envelope:** envelopes always carry everything; overspending stays a **negative** envelope until covered. `unassigned = budgetable cash − Σ envelope balances`, budgetable cash = on-budget cash-like asset accounts (checking, savings, cash, e-wallet, Wise, PayPal) minus on-budget credit-card debt. Card spending drains its envelope immediately; the card payment is a transfer and changes nothing. **An allocation that would make `unassigned < 0` is rejected and rolled back** (property-tested: unassigned never negative after accepted changes, rejected ones leave the plan untouched).
+- **Zero-based:** `unallocated = planned income − planned spending`; balanced only at exactly 0.
+- **Percentage:** `planned = percent × base income`; base = planned income if set, else actual income.
+- **50/30/20:** categories mapped to needs/wants; savings actual = base income − needs − wants − unbucketed spending; targets 50/30/20 of base income.
+- **Row status:** `over` (remaining < 0), `warning` (≥ 85.0% used), `unbudgeted` (spent with nothing planned), else `ok`. **Forecast** = actual × days in period ÷ days elapsed for the current period (never below actual); past periods forecast = actual. Prior-year actuals shown for monthly/annual budgets.
+- **Suggestions:** average of the previous N months per expense category, rounded to whole currency units; never auto-applied.
+
+## Recurring schedules (`ledger::recurring`)
+- A schedule plans; each due date becomes a **pending occurrence = draft**. Nothing is "paid" until `confirm` posts a real transaction (atomically with marking the occurrence posted). `auto_post` exists only for schedules the user explicitly approved and never for variable-amount ones. The app never initiates payments.
+- **Idempotency:** key `"<schedule uuid>:<due date>"` is UNIQUE (+ UNIQUE(schedule, due)); regeneration is safe at any time; posted entries carry the key in `reference`.
+- **Month-end policy:** month-based cadences keep the anchor's day and clamp (Jan 31 → Feb 28/29 → Mar 31 → Apr 30); computed from the anchor so there is no drift; Feb 29 yearly → Feb 28 in non-leap years.
+- **Dates have no time zone:** a due date is a calendar date; "today" is the UI's local date. Missed items stay pending (overdue); generation looks back at most 60 days.
+- Price changes apply from their effective date; earlier drafts keep their old price. Subscription cost normalisation: per-year count = 365/N days or 12/N months; monthly = amount × per-year ÷ 12 (half-even). Duplicate hint = same normalised payee (or name).
+- **Detection:** payees paid ≥3 times with all gaps inside weekly/bi-weekly/monthly/quarterly/annual tolerances and no existing schedule → suggestion only. "Varies" = spread > 10% of the median (integer arithmetic).
+
+## Savings goals (`ledger::goals`)
+Allocations are **earmarks inside an account** (no ledger movement). Σ earmarks on an account ≤ its balance (enforced on write; later spending that breaks it is flagged `over_allocated_accounts`). Progress converts earmarks to the goal currency at today's rate (missing → flagged). `months_left = ceil(days ÷ 30.4375)`; `required_monthly = ceil(remaining ÷ months_left)`; `estimated completion = today + ceil(remaining ÷ planned monthly)`; shortfall only when a plan exists. Projections compound monthly at an optional yearly rate with half-even rounding each month — illustrations, not predictions.
+
+## Reconciliation (`ledger::reconcile`)
+Start (account, statement date, opening, closing as the user sees them; liabilities = amount owed, flipped internally) → select postings dated ≤ the statement date → `difference = closing − (reconciled balance + selected)`. **Completion needs difference = 0**, or a **documented adjustment**: a normal, visible adjustment entry (kind `adjustment`, memo includes the note) dated the statement date. Completion marks postings `reconciled` (protected by triggers/service checks) and verifies the post-condition *reconciled balance == statement balance* inside the transaction. Statement dates must increase; one open session per account. **Reopen** is limited to the latest completed reconciliation, requires a reason, returns postings to `cleared`, and writes an audit event.
+
+## Reports (`ledger::reports`)
+Eight reports: income & expenses, spending by category, spending by payee, monthly spending, cash flow, account balances, net worth by month, budget vs actual. Filters: date range, accounts, categories, payees, tags, business/personal, status. Every report returns metadata (range, reporting currency, valuation date, basis "transactions as dated, not a statutory statement", filters, generated-at, known gaps) and is deterministic apart from the timestamp (tested). Totals are tested equal to the dashboard/ledger figures; drill-down rows sum to their report row. Valuation: period-end rate for aggregate reports, month-end rate for month-by-month reports. Exports: CSV (metadata block, text cells neutralised against spreadsheet formula injection, numbers untouched) and self-contained HTML (all text escaped, CSP `default-src 'none'`). **XLSX and PDF are not implemented** (Phase 3).

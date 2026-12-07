@@ -11,5 +11,10 @@
 | Network | None. No telemetry, update checks or background traffic exist in this build. |
 | Supply chain | `cargo audit` (no vulnerabilities; chrono "unmaintained" warning transitively via Tauri), `cargo deny` (licences/bans/sources), `pnpm audit` clean as of 2026-12-07. Lockfiles committed. |
 
+## Phase 2 notes
+- Report export: the save dialog is opened from Rust, so the webview never supplies a path. CSV text cells starting with `= + - @` tab or CR are prefixed with `'` (numbers untouched); HTML export escapes all text, contains no script and carries a restrictive CSP.
+- Recurring items never move money; auto-post only records a ledger transaction the user approved per schedule.
+- Reconciliation reopen and budget transfers write audit events (no secrets or amounts beyond what is needed).
+
 ## Not implemented yet (do not assume)
 OS keyring auto-unlock · encrypted attachments · audit log UI · import hardening (XXE/CSV injection/zip limits — no importers exist yet) · code signing · signed auto-update · Windows file ACLs · secret redaction beyond "never log secrets" · independent review.

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
 type S<'a> = State<'a, Arc<AppState>>;
@@ -134,7 +134,7 @@ pub enum FileKind {
 
 /// File dialogs are opened from Rust so the webview never needs fs permissions.
 #[tauri::command]
-pub async fn choose_file(app: AppHandle, kind: FileKind) -> Res<Option<String>> {
+pub async fn choose_file<R: Runtime>(app: AppHandle<R>, kind: FileKind) -> Res<Option<String>> {
     blocking(move || {
         let d = app.dialog().file();
         let picked = match kind {
@@ -1261,8 +1261,8 @@ pub async fn report_saved_delete(state: S<'_>, id: i64) -> Res<()> {
 /// Runs the report, asks the user where to save it (dialog opened from Rust, so the webview never
 /// supplies a path), and writes CSV or self-contained HTML. Returns the saved path, or None if cancelled.
 #[tauri::command]
-pub async fn report_export(
-    app: AppHandle,
+pub async fn report_export<R: Runtime>(
+    app: AppHandle<R>,
     state: S<'_>,
     request: reports::ReportRequest,
     format: String,
