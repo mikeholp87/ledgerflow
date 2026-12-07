@@ -474,3 +474,103 @@ fn phase3_import_and_rules_commands_round_trip_with_the_typescript_argument_name
     h.ok("rule_delete", json!({"id": rid}));
     assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
 }
+
+#[test]
+fn phase4_loan_and_debt_commands_round_trip_with_the_typescript_argument_names() {
+    let h = harness();
+    h.ok("demo_open", json!({}));
+    let t = today();
+    let debts = h.ok("debts_overview", json!({}));
+    assert!(debts.is_array());
+
+    // a pure calculator: $200k, 6%, 30 years => $1,199.10
+    let q = h.ok(
+        "loan_quote",
+        json!({"request": {"principal": money(20_000_000), "annual_rate": "6", "term_months": 360,
+            "payment": null, "extra_monthly": null, "first_payment_date": "2026-02-01"}}),
+    );
+    assert_eq!(q["regular_payment"]["minor"], "119910");
+    assert_eq!(q["months"], 360);
+    let e = h.call(
+        "loan_quote",
+        json!({"request": {"principal": money(0), "annual_rate": "6", "term_months": 360,
+            "payment": null, "extra_monthly": null, "first_payment_date": "2026-02-01"}}),
+    );
+    assert_eq!(e.unwrap_err()["code"], "validation");
+
+    // terms on a real liability account, then projection / next payment / delete
+    let acc = h.ok("accounts_overview", json!({"includeArchived": false}));
+    let liab = acc["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["kind"] == "liability")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let cur = acc["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == liab)
+        .unwrap()["currency"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let m = |minor: i64| json!({"currency": cur, "minor": minor.to_string()});
+    assert!(h.ok("loan_terms_get", json!({"accountId": liab})).is_null());
+    let terms = json!({"account_id": liab, "original_principal": m(5_000_000), "annual_rate": "5.5", "term_months": 60,
+        "scheduled_payment": null, "first_payment_date": t, "extra_monthly": m(0)});
+    h.ok("loan_terms_set", json!({"terms": terms}));
+    assert_eq!(
+        h.ok("loan_terms_get", json!({"accountId": liab}))["term_months"],
+        60
+    );
+    let bad = json!({"account_id": liab, "original_principal": m(5_000_000), "annual_rate": "500", "term_months": 60,
+        "scheduled_payment": null, "first_payment_date": t, "extra_monthly": m(0)});
+    assert_eq!(
+        h.call("loan_terms_set", json!({"terms": bad})).unwrap_err()["code"],
+        "validation"
+    );
+    let p = h.ok(
+        "loan_project",
+        json!({"accountId": liab, "today": t, "extra": m(10_000)}),
+    );
+    assert!(p["baseline"]["rows"].as_array().unwrap().len() > 1);
+    assert!(p["with_extra"].is_object());
+    let split = h.ok("loan_next_payment", json!({"accountId": liab}));
+    assert!(split["interest"]["minor"].is_string());
+    h.ok("loan_terms_delete", json!({"accountId": liab}));
+    assert_eq!(
+        h.call("loan_terms_delete", json!({"accountId": liab}))
+            .unwrap_err()["code"],
+        "not_found"
+    );
+
+    // payoff planner
+    let debt = |name: &str, bal: i64, rate: &str, min: i64| json!({"name": name, "account_id": null, "balance": money(bal), "annual_rate": rate, "min_payment": money(min)});
+    let plan = h.ok(
+        "debt_plan",
+        json!({"request": {"debts": [debt("Card", 500_000, "24", 10_000), debt("Car", 1_000_000, "6", 20_000)],
+            "monthly_budget": money(60_000), "strategy": {"kind": "avalanche"}, "start_date": t}}),
+    );
+    assert_eq!(plan["chosen"]["never"], false);
+    assert!(plan["minimum_only"]["months"].as_i64() > plan["chosen"]["months"].as_i64());
+    let custom = h.ok(
+        "debt_plan",
+        json!({"request": {"debts": [debt("A", 100_000, "10", 5_000), debt("B", 100_000, "5", 5_000)],
+            "monthly_budget": money(20_000), "strategy": {"kind": "custom", "order": [1, 0]}, "start_date": t}}),
+    );
+    assert_eq!(custom["chosen"]["strategy"], "custom");
+    let e = h.call(
+        "debt_plan",
+        json!({"request": {"debts": [debt("A", 100_000, "10", 50_000)], "monthly_budget": money(1_000),
+            "strategy": {"kind": "snowball"}, "start_date": t}}),
+    );
+    assert_eq!(
+        e.unwrap_err()["code"],
+        "validation",
+        "budget below minimums"
+    );
+    assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
+}

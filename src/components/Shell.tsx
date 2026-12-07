@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target, FileUp, Wand2 } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target, FileUp, Wand2, Landmark } from 'lucide-react'
 import { api } from '@/lib/ipc'
 import { RANGE_LABELS, rangeFor, type RangeKey, isValidIsoDate } from '@/lib/dates'
 import { Badge, Button, Input, Select } from '@/components/ui'
@@ -17,6 +17,7 @@ import { Bills } from '@/features/bills/Bills'
 import { Goals } from '@/features/goals/Goals'
 import { Reconcile } from '@/features/reconcile/Reconcile'
 import { Reports } from '@/features/reports/Reports'
+import { Debt } from '@/features/debt/Debt'
 import { Import } from '@/features/imports/Import'
 import { Rules } from '@/features/rules/Rules'
 import { CommandPalette } from './CommandPalette'
@@ -32,6 +33,7 @@ const NAV: { group: string; items: { id: Page; label: string; icon: React.ReactN
     { id: 'budget', label: 'Budget Planner', icon: <PiggyBank size={18} /> },
     { id: 'bills', label: 'Bills and Income', icon: <CalendarClock size={18} /> },
     { id: 'goals', label: 'Savings Goals', icon: <Target size={18} /> },
+    { id: 'debt', label: 'Debt and Loans', icon: <Landmark size={18} /> },
   ] },
   { group: 'Analytics', items: [
     { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} /> },
@@ -118,6 +120,7 @@ export function Shell() {
             {page === 'bills' && <Bills />}
             {page === 'goals' && <Goals />}
             {page === 'reports' && <Reports />}
+            {page === 'debt' && <Debt />}
             {page === 'import' && <Import />}
             {page === 'rules' && <Rules />}
             {page === 'settings' && <Settings />}

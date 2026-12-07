@@ -125,6 +125,26 @@ export function installFakeBackend() {
     rule_delete: (a: Record<string, any>) => { ruleList = ruleList.filter((r) => r.id !== a.id); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
     rule_test: (a: Record<string, any>) => (String(a.payee).toLowerCase().includes('coffee') ? { category: 10, payee: null, tags: [], classification: null, transfer_account: null, rule_ids: [1] } : { category: null, payee: null, tags: [], classification: null, transfer_account: null, rule_ids: [] }), // eslint-disable-line @typescript-eslint/no-explicit-any
   })
+  // ---- Phase 4 fakes: loans and debt planning
+  let loanTerms: FRow | null = null
+  const sched = (n: number): FRow[] => Array.from({ length: n }, (_, i) => ({ n: i + 1, date: `2027-${String((i % 12) + 1).padStart(2, '0')}-01`, payment: m(9000), interest: m(2000 - i * 10), principal: m(7000 + i * 10), extra: zero, balance: m(300000 - (i + 1) * 7000) }))
+  const amort = (months: number): FRow => ({ rows: sched(months), regular_payment: m(9000), total_interest: m(12345), total_paid: m(312345), months, payoff_date: '2030-01-01', never_paid_off: false })
+  Object.assign(handlers, {
+    debts_overview: () => [
+      { account_id: 2, name: 'Card', subtype: 'credit_card', owed: m(300000), annual_rate: null, min_payment: null, has_terms: false },
+      { account_id: 3, name: 'Car loan', subtype: 'vehicle_loan', owed: m(1000000), annual_rate: '6', min_payment: m(20000), has_terms: true },
+    ],
+    loan_terms_get: () => loanTerms,
+    loan_terms_set: (a: Record<string, any>) => { loanTerms = a.terms; return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    loan_terms_delete: () => { loanTerms = null; return null },
+    loan_project: (a: Record<string, any>) => ({ terms: loanTerms, owed: m(300000), regular_payment: m(9000), next_payment_date: '2027-01-01', baseline: amort(36), with_extra: a.extra ? amort(30) : null, interest_saved: a.extra ? m(2500) : null, months_saved: a.extra ? 6 : null }), // eslint-disable-line @typescript-eslint/no-explicit-any
+    loan_next_payment: () => ({ payment: m(9000), interest: m(1375), principal: m(7625) }),
+    loan_quote: () => amort(360),
+    debt_plan: () => {
+      const r = (strategy: string, months: number, interest: number): FRow => ({ strategy, months, debt_free_date: `20${28 + Math.floor(months / 12)}-01-15`, total_interest: m(interest), total_paid: m(1300000 + interest), never: false, payoffs: [{ name: 'Card', month: 6, date: '2027-06-15', interest_paid: m(40000) }, { name: 'Car loan', month: months, date: '2029-01-15', interest_paid: m(interest - 40000) }], timeline: Array.from({ length: months }, (_, i) => ({ month: i + 1, date: '2027-01-15', paid: m(60000), interest: m(5000), balance_after: m(Math.max(0, 1300000 - (i + 1) * 55000)) })) })
+      return { chosen: r('avalanche', 24, 150000), avalanche: r('avalanche', 24, 150000), snowball: r('snowball', 25, 162000), minimum_only: r('avalanche', 60, 400000) }
+    },
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

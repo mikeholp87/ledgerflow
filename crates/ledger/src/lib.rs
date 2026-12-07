@@ -12,6 +12,7 @@ mod error;
 pub mod goals;
 pub mod import;
 pub mod journal;
+pub mod loans;
 pub mod rates;
 pub mod reconcile;
 pub mod recurring;

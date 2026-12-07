@@ -6,8 +6,8 @@ use crate::state::AppState;
 use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
 use ledger::{
-    accounts, balances, budget, goals, import, journal, rates, reconcile, recurring, register,
-    reports, rules, tx, xlsx,
+    accounts, balances, budget, goals, import, journal, loans, rates, reconcile, recurring,
+    register, reports, rules, tx, xlsx,
 };
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
@@ -1688,6 +1688,56 @@ pub async fn rule_test(
         )?)
     })
     .await
+}
+
+// ------------------------------------------------------------- debt and loans
+
+#[tauri::command]
+pub async fn loan_terms_get(state: S<'_>, account_id: AccountId) -> Res<Option<loans::LoanTerms>> {
+    run(&state, move |v| Ok(loans::get_terms(v.conn(), account_id)?)).await
+}
+#[tauri::command]
+pub async fn loan_terms_set(state: S<'_>, terms: loans::LoanTerms) -> Res<()> {
+    run(&state, move |v| Ok(loans::set_terms(v.conn(), &terms)?)).await
+}
+#[tauri::command]
+pub async fn loan_terms_delete(state: S<'_>, account_id: AccountId) -> Res<()> {
+    run(&state, move |v| {
+        Ok(loans::delete_terms(v.conn(), account_id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn loan_project(
+    state: S<'_>,
+    account_id: AccountId,
+    today: String,
+    extra: Option<finance_core::Money>,
+) -> Res<loans::LoanProjection> {
+    run(&state, move |v| {
+        Ok(loans::project(v.conn(), account_id, &today, extra)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn loan_next_payment(state: S<'_>, account_id: AccountId) -> Res<loans::PaymentSplit> {
+    run(&state, move |v| {
+        Ok(loans::next_payment_split(v.conn(), account_id)?)
+    })
+    .await
+}
+/// Pure calculator; touches no data, but still requires an unlocked vault like everything else.
+#[tauri::command]
+pub async fn loan_quote(state: S<'_>, request: loans::QuoteRequest) -> Res<loans::Amortization> {
+    run(&state, move |_| Ok(loans::quote(&request)?)).await
+}
+#[tauri::command]
+pub async fn debts_overview(state: S<'_>) -> Res<Vec<loans::DebtRow>> {
+    run(&state, |v| Ok(loans::debts_overview(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn debt_plan(state: S<'_>, request: loans::PlanRequest) -> Res<loans::PlanComparison> {
+    run(&state, move |_| Ok(loans::plan(&request)?)).await
 }
 
 // ----------------------------------------------------------------- backups

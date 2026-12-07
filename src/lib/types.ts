@@ -251,3 +251,32 @@ export interface RuleActions { set_category: number | null; set_payee: string | 
 export interface RuleInput { name: string; priority: number; enabled: boolean; conditions: RuleCondition[]; actions: RuleActions }
 export interface Rule extends RuleInput { id: number }
 export interface RuleApplied { category: number | null; payee: string | null; tags: string[]; classification: string | null; transfer_account: number | null; rule_ids: number[] }
+
+// ------------------------------------------------------------------ Phase 4: loans and debt
+export interface LoanTerms {
+  account_id: number; original_principal: Money; annual_rate: string; term_months: number; scheduled_payment: Money | null
+  first_payment_date: string; extra_monthly: Money
+}
+export interface ScheduleRow { n: number; date: string; payment: Money; interest: Money; principal: Money; extra: Money; balance: Money }
+export interface Amortization {
+  rows: ScheduleRow[]; regular_payment: Money; total_interest: Money; total_paid: Money; months: number
+  payoff_date: string | null; never_paid_off: boolean
+}
+export interface LoanProjection {
+  terms: LoanTerms; owed: Money; regular_payment: Money; next_payment_date: string; baseline: Amortization
+  with_extra: Amortization | null; interest_saved: Money | null; months_saved: number | null
+}
+export interface QuoteRequest {
+  principal: Money; annual_rate: string; term_months: number; payment: Money | null; extra_monthly: Money | null; first_payment_date: string
+}
+export interface PaymentSplit { payment: Money; interest: Money; principal: Money }
+export interface DebtInput { name: string; account_id: number | null; balance: Money; annual_rate: string; min_payment: Money }
+export type DebtStrategy = { kind: 'avalanche' } | { kind: 'snowball' } | { kind: 'custom'; order: number[] }
+export interface PlanRequest { debts: DebtInput[]; monthly_budget: Money; strategy: DebtStrategy; start_date: string }
+export interface PlanResult {
+  strategy: string; months: number; debt_free_date: string | null; total_interest: Money; total_paid: Money
+  payoffs: { name: string; month: number; date: string; interest_paid: Money }[]
+  timeline: { month: number; date: string; paid: Money; interest: Money; balance_after: Money }[]; never: boolean
+}
+export interface PlanComparison { chosen: PlanResult; avalanche: PlanResult; snowball: PlanResult; minimum_only: PlanResult }
+export interface DebtRow { account_id: number; name: string; subtype: string; owed: Money; annual_rate: string | null; min_payment: Money | null; has_terms: boolean }

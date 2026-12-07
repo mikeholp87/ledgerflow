@@ -23,6 +23,7 @@ export function CommandPalette() {
     { id: 'goals', label: 'Go to Savings Goals', run: () => go('goals') },
     { id: 'rec', label: 'Go to Reconciliation', run: () => go('reconcile') },
     { id: 'rep', label: 'Go to Reports', run: () => go('reports') },
+    { id: 'debt', label: 'Go to Debt and Loans', run: () => go('debt') },
     { id: 'imp', label: 'Import statements', run: () => go('import') },
     { id: 'rul', label: 'Go to Rules', run: () => go('rules') },
     { id: 'set', label: 'Go to Settings', run: () => go('settings') },

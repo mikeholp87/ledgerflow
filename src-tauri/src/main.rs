@@ -119,6 +119,14 @@ macro_rules! handler {
             crate::commands::rule_update,
             crate::commands::rule_delete,
             crate::commands::rule_test,
+            crate::commands::loan_terms_get,
+            crate::commands::loan_terms_set,
+            crate::commands::loan_terms_delete,
+            crate::commands::loan_project,
+            crate::commands::loan_next_payment,
+            crate::commands::loan_quote,
+            crate::commands::debts_overview,
+            crate::commands::debt_plan,
         ]
     };
 }

@@ -146,4 +146,13 @@ export const api = {
   ruleUpdate: (id: number, input: T.RuleInput) => call<void>('rule_update', { id, input }),
   ruleDelete: (id: number) => call<void>('rule_delete', { id }),
   ruleTest: (payee: string, memo: string, amount: T.Money, accountId: number) => call<T.RuleApplied>('rule_test', { payee, memo, amount, accountId }),
+  // debt and loans
+  loanTerms: (accountId: number) => call<T.LoanTerms | null>('loan_terms_get', { accountId }),
+  loanTermsSet: (terms: T.LoanTerms) => call<void>('loan_terms_set', { terms }),
+  loanTermsDelete: (accountId: number) => call<void>('loan_terms_delete', { accountId }),
+  loanProject: (accountId: number, today: string, extra: T.Money | null) => call<T.LoanProjection>('loan_project', { accountId, today, extra }),
+  loanNextPayment: (accountId: number) => call<T.PaymentSplit>('loan_next_payment', { accountId }),
+  loanQuote: (request: T.QuoteRequest) => call<T.Amortization>('loan_quote', { request }),
+  debtsOverview: () => call<T.DebtRow[]>('debts_overview'),
+  debtPlan: (request: T.PlanRequest) => call<T.PlanComparison>('debt_plan', { request }),
 }
