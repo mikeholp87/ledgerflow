@@ -252,6 +252,13 @@ impl Vault {
         Ok(())
     }
 
+    /// True when `candidate` equals the passphrase this vault was unlocked with.
+    pub fn verify_passphrase(&self, candidate: &Passphrase) -> bool {
+        let (a, b) = (self.pass.as_str().as_bytes(), candidate.as_str().as_bytes());
+        // constant-time compare: no early exit on first differing byte
+        a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    }
+
     /// Full integrity verification: structure, foreign keys, and page MACs.
     pub fn integrity_check(&self) -> Result<()> {
         check_integrity(&self.conn)

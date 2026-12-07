@@ -396,3 +396,104 @@ pub fn verify_balanced(conn: &Connection) -> Result<Vec<String>> {
         .collect::<std::result::Result<Vec<_>, _>>()?;
     Ok(rows)
 }
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PostingDetail {
+    pub id: i64,
+    pub account_id: AccountId,
+    pub account_name: String,
+    pub amount: finance_core::Money,
+    pub memo: String,
+    pub status: Status,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct EntryDetail {
+    pub id: EntryId,
+    pub date: String,
+    pub posted_date: Option<String>,
+    pub kind: EntryKind,
+    pub payee: Option<String>,
+    pub memo: String,
+    pub reference: String,
+    pub exchange_rate: Option<String>,
+    pub classification: String,
+    pub tags: Vec<String>,
+    pub revision: i64,
+    pub voided: bool,
+    pub reverses_entry_id: Option<EntryId>,
+    pub postings: Vec<PostingDetail>,
+}
+
+#[allow(clippy::type_complexity)]
+pub fn get_entry(conn: &Connection, id: EntryId) -> Result<EntryDetail> {
+    let head = conn
+        .query_row(
+            "SELECT e.entry_date, e.posted_date, e.kind, py.name, e.memo, e.reference, e.exchange_rate, e.classification,
+                    e.revision, e.voided_by_entry_id IS NOT NULL, e.reverses_entry_id
+             FROM journal_entries e LEFT JOIN payees py ON py.id = e.payee_id WHERE e.id = ?1",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, String>(2)?,
+                    r.get::<_, Option<String>>(3)?, r.get::<_, String>(4)?, r.get::<_, String>(5)?,
+                    r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?, r.get::<_, i64>(8)?,
+                    r.get::<_, bool>(9)?, r.get::<_, Option<i64>>(10)?,
+                ))
+            },
+        )
+        .optional()?
+        .ok_or_else(|| LedgerError::NotFound(format!("transaction #{id}")))?;
+    let mut stmt = conn.prepare(
+        "SELECT p.id, p.account_id, a.name, p.amount_minor, p.currency, p.memo, p.status
+         FROM postings p JOIN accounts a ON a.id = p.account_id WHERE p.entry_id = ?1 ORDER BY p.position, p.id",
+    )?;
+    let raw: Vec<(i64, i64, String, i64, String, String, String)> = stmt
+        .query_map([id], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+            ))
+        })?
+        .collect::<std::result::Result<_, _>>()?;
+    let postings = raw
+        .into_iter()
+        .map(|(pid, account_id, account_name, amt, cur, memo, st)| {
+            Ok(PostingDetail {
+                id: pid,
+                account_id,
+                account_name,
+                amount: finance_core::Money::new(Currency::new(&cur)?, amt),
+                memo,
+                status: Status::parse(&st)?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let mut stmt = conn.prepare(
+        "SELECT t.name FROM transaction_tags tt JOIN tags t ON t.id = tt.tag_id WHERE tt.entry_id = ?1 ORDER BY t.name",
+    )?;
+    let tags: Vec<String> = stmt
+        .query_map([id], |r| r.get(0))?
+        .collect::<std::result::Result<_, _>>()?;
+    Ok(EntryDetail {
+        id,
+        date: head.0,
+        posted_date: head.1,
+        kind: EntryKind::parse(&head.2)?,
+        payee: head.3,
+        memo: head.4,
+        reference: head.5,
+        exchange_rate: head.6,
+        classification: head.7,
+        tags,
+        revision: head.8,
+        voided: head.9,
+        reverses_entry_id: head.10,
+        postings,
+    })
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/finance-core", "crates/database", "crates/ledger"]
+members = ["crates/finance-core", "crates/database", "crates/ledger", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,6 +25,9 @@ zip = { version = "9", default-features = false }
 finance-core = { path = "crates/finance-core" }
 database = { path = "crates/database" }
 ledger = { path = "crates/ledger" }
+tauri = { version = "2.13", features = [] }
+tauri-build = "2.8"
+tauri-plugin-dialog = "2.9"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

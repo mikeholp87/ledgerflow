@@ -97,10 +97,25 @@ CREATE TABLE postings (
     currency     TEXT NOT NULL REFERENCES currencies(code),
     memo         TEXT NOT NULL DEFAULT '',
     status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','cleared','reconciled')),
-    position     INTEGER NOT NULL DEFAULT 0
+    position     INTEGER NOT NULL DEFAULT 0,
+    -- Denormalised copy of journal_entries.entry_date, maintained by the triggers
+    -- below purely so the register/reports can use covering indexes. Rebuildable.
+    entry_date   TEXT NOT NULL DEFAULT ''
 );
-CREATE INDEX postings_account ON postings (account_id, entry_id);
 CREATE INDEX postings_entry ON postings (entry_id);
+-- Covering index: register paging, running balances, account balances.
+CREATE INDEX postings_register ON postings (account_id, entry_date, entry_id, id, amount_minor, status);
+-- Covering index: period reports (income/expense by date range).
+CREATE INDEX postings_by_date ON postings (entry_date, account_id, currency, amount_minor);
+
+CREATE TRIGGER postings_fill_date AFTER INSERT ON postings
+BEGIN
+    UPDATE postings SET entry_date = (SELECT entry_date FROM journal_entries WHERE id = NEW.entry_id) WHERE id = NEW.id;
+END;
+CREATE TRIGGER entries_propagate_date AFTER UPDATE OF entry_date ON journal_entries
+BEGIN
+    UPDATE postings SET entry_date = NEW.entry_date WHERE entry_id = NEW.id;
+END;
 
 -- A posting's currency must match its account's currency when the account has one.
 CREATE TRIGGER postings_currency_check BEFORE INSERT ON postings

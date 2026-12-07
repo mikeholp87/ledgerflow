@@ -576,3 +576,36 @@ pub fn list_tags(conn: &Connection) -> Result<Vec<String>> {
 pub fn payee_key(name: &str) -> String {
     normalize_payee(name)
 }
+
+/// Extra starter categories per onboarding profile. Purely additive and
+/// deletion-free: users can archive anything they do not want.
+pub fn apply_profile(conn: &Connection, profile: &str) -> Result<()> {
+    let (income, expense): (&[&str], &[&str]) = match profile {
+        "personal" => (&[], &["Gifts and donations", "Personal care"]),
+        "household" => (&[], &["Childcare", "Home maintenance", "Pets"]),
+        "freelancer" => (
+            &["Client payments"],
+            &["Equipment", "Co-working", "Professional services"],
+        ),
+        "small_business" => (
+            &["Product sales", "Service revenue"],
+            &["Payroll and contractors", "Advertising", "Office supplies"],
+        ),
+        "expat" => (
+            &["Foreign income"],
+            &[
+                "Visa and legal",
+                "International transfers",
+                "Remittance fees",
+            ],
+        ),
+        other => return invalid(format!("unknown profile {other:?}")),
+    };
+    for n in income {
+        let _ = insert_account(conn, AccountKind::Income, "category", n, None, false);
+    }
+    for n in expense {
+        let _ = insert_account(conn, AccountKind::Expense, "category", n, None, false);
+    }
+    Ok(())
+}

@@ -253,3 +253,36 @@ pub fn restore_backup(
     std::fs::rename(&db, dest)?;
     Ok(())
 }
+
+/// File name for an automatic backup: `ledgerflow-YYYY-MM-DD-HHMMSS.lfbackup` (UTC).
+pub fn backup_file_name() -> String {
+    let t = now_rfc3339(); // 2026-12-06T22:10:14.012345Z
+    let compact: String = t
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '-' || *c == 'T')
+        .collect();
+    let (date, time) = compact.split_once('T').unwrap_or((&compact, "000000"));
+    format!(
+        "ledgerflow-{date}-{}.lfbackup",
+        time.get(..6).unwrap_or("000000")
+    )
+}
+
+/// Keep the newest `keep` automatic backups in `dir`; delete older ones.
+/// Only touches files named `ledgerflow-*.lfbackup`. Returns how many were removed.
+pub fn prune_backups(dir: &Path, keep: usize) -> Result<usize> {
+    let mut names: Vec<PathBuf> = std::fs::read_dir(dir)?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("ledgerflow-") && n.ends_with(".lfbackup"))
+        })
+        .collect();
+    names.sort(); // timestamped names sort chronologically
+    let excess = names.len().saturating_sub(keep.max(1));
+    for p in names.iter().take(excess) {
+        std::fs::remove_file(p)?;
+    }
+    Ok(excess)
+}

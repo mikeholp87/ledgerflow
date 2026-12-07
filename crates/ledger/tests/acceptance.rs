@@ -735,3 +735,22 @@ fn scenario_g_backup_restore_preserves_everything() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn demo_seed_is_balanced_and_deterministic() {
+    let run = || {
+        let mut t = setup();
+        ledger::demo::seed_demo(t.conn()).unwrap();
+        assert!(journal::verify_balanced(t.conn()).unwrap().is_empty());
+        let n: i64 = t
+            .conn()
+            .query_row("SELECT count(*) FROM journal_entries", [], |r| r.get(0))
+            .unwrap();
+        let nw = balances::net_worth(t.conn(), cur("USD"), "2026-12-31").unwrap();
+        assert!(nw.missing_rates.is_empty(), "demo sets USD/THB rates");
+        (n, nw.net_worth.minor())
+    };
+    let (a, b) = (run(), run());
+    assert_eq!(a, b, "seed must be deterministic");
+    assert!(a.0 > 200, "{a:?}");
+}

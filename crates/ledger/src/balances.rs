@@ -35,8 +35,7 @@ pub fn account_balances(conn: &Connection, as_of: Option<&str>) -> Result<Vec<Ac
                 COALESCE(SUM(CASE WHEN p.status IN ('cleared','reconciled') THEN p.amount_minor END), 0),
                 COALESCE(SUM(CASE WHEN p.status = 'reconciled' THEN p.amount_minor END), 0)
          FROM accounts a
-         LEFT JOIN (SELECT p.* FROM postings p JOIN journal_entries e ON e.id = p.entry_id
-                    WHERE (?1 IS NULL OR e.entry_date <= ?1)) p ON p.account_id = a.id
+         LEFT JOIN postings p ON p.account_id = a.id AND (?1 IS NULL OR p.entry_date <= ?1)
          WHERE a.kind IN ('asset','liability')
          GROUP BY a.id ORDER BY a.sort_order, a.kind, lower(a.name)",
     )?;
@@ -155,37 +154,47 @@ pub fn period_flow(
     to: &str,
 ) -> Result<PeriodFlow> {
     let (from, to) = (check_date(from)?, check_date(to)?);
+    let meta = account_meta(conn)?;
+    // Index-only scan grouped by account: account metadata is mapped in Rust.
     let mut stmt = conn.prepare(
-        "SELECT a.id, a.name, a.kind, p.currency, SUM(p.amount_minor)
-         FROM postings p JOIN accounts a ON a.id = p.account_id JOIN journal_entries e ON e.id = p.entry_id
-         WHERE a.kind IN ('income','expense') AND e.entry_date BETWEEN ?1 AND ?2
-         GROUP BY a.id, p.currency",
+        "SELECT account_id, currency, SUM(amount_minor) FROM postings
+         WHERE entry_date BETWEEN ?1 AND ?2 GROUP BY account_id, currency",
     )?;
-    let rows: Vec<(i64, String, String, String, i64)> = stmt
-        .query_map((&from, &to), |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
-        })?
+    let rows: Vec<(i64, String, i64)> = stmt
+        .query_map((&from, &to), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<std::result::Result<_, _>>()?;
     let (mut income, mut expenses) = (Money::zero(reporting), Money::zero(reporting));
     let mut missing: Vec<String> = vec![];
     let mut cats: BTreeMap<i64, (String, Money)> = BTreeMap::new();
-    for (id, name, kind, cur, sum) in rows {
+    for (id, cur, sum) in rows {
+        let Some((name, kind, _)) = meta.get(&id) else {
+            continue;
+        };
+        if !matches!(kind, AccountKind::Income | AccountKind::Expense) {
+            continue;
+        }
         let cur = Currency::new(&cur)?;
         // income accounts are credit-normal: flip so income is positive
-        let natural = if kind == "income" { -sum } else { sum };
-        let m = Money::new(cur, natural);
-        let Some(v) = rates::convert(conn, m, reporting, &to, POLICY)? else {
+        let natural = if *kind == AccountKind::Income {
+            -sum
+        } else {
+            sum
+        };
+        let Some(v) = rates::convert(conn, Money::new(cur, natural), reporting, &to, POLICY)?
+        else {
             let pair = format!("{cur}->{reporting}");
             if !missing.contains(&pair) {
                 missing.push(pair);
             }
             continue;
         };
-        if kind == "income" {
+        if *kind == AccountKind::Income {
             income = income.checked_add(v)?;
         } else {
             expenses = expenses.checked_add(v)?;
-            let e = cats.entry(id).or_insert((name, Money::zero(reporting)));
+            let e = cats
+                .entry(id)
+                .or_insert((name.clone(), Money::zero(reporting)));
             e.1 = e.1.checked_add(v)?;
         }
     }
@@ -223,6 +232,18 @@ pub fn period_flow(
     })
 }
 
+type AccountMeta = BTreeMap<i64, (String, AccountKind, bool)>;
+
+fn account_meta(conn: &Connection) -> Result<AccountMeta> {
+    let mut stmt = conn.prepare("SELECT id, name, kind, include_in_networth FROM accounts")?;
+    let rows: Vec<(i64, String, String, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<std::result::Result<_, _>>()?;
+    rows.into_iter()
+        .map(|(id, n, k, nw)| Ok((id, (n, AccountKind::parse(&k)?, nw != 0))))
+        .collect()
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct MonthPoint {
     pub month: String,
@@ -246,6 +267,8 @@ fn month_bounds(ym: (i32, u8)) -> (String, String) {
 }
 
 /// The `months` calendar months ending with the month containing `end_date`.
+/// One pass over the postings; net worth is cumulative per currency and valued
+/// at each month-end using the rate in effect then (None if any rate is missing).
 pub fn monthly_series(
     conn: &Connection,
     reporting: Currency,
@@ -265,20 +288,94 @@ pub fn monthly_series(
         }
     }
     list.reverse();
+    let first_start = list
+        .first()
+        .map(|ym| month_bounds(*ym).0)
+        .unwrap_or_default();
+    let last_end = list
+        .last()
+        .map(|ym| month_bounds(*ym).1)
+        .unwrap_or_default();
+    // Baseline net-worth components per currency just before the window...
+    let day_before = parse_date(&first_start)?
+        .previous_day()
+        .map(|d| format!("{:04}-{:02}-{:02}", d.year(), u8::from(d.month()), d.day()));
+    let mut cumulative: BTreeMap<Currency, i64> = BTreeMap::new();
+    if let Some(day) = day_before {
+        for b in account_balances(conn, Some(&day))?
+            .into_iter()
+            .filter(|b| b.include_in_networth)
+        {
+            *cumulative.entry(b.currency).or_default() += b.ledger.minor();
+        }
+    }
+    // ...then one index-only scan of the window, grouped by month/account.
+    let meta = account_meta(conn)?;
+    let mut stmt = conn.prepare(
+        "SELECT substr(entry_date, 1, 7), account_id, currency, SUM(amount_minor) FROM postings
+         WHERE entry_date BETWEEN ?1 AND ?2 GROUP BY 1, 2, 3 ORDER BY 1",
+    )?;
+    let rows: Vec<(String, i64, String, i64)> = stmt
+        .query_map([&first_start, &last_end], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?
+        .collect::<std::result::Result<_, _>>()?;
     let mut out = vec![];
+    let mut idx = 0;
     for ym in list {
         let (from, to) = month_bounds(ym);
-        let f = period_flow(conn, reporting, &from, &to)?;
-        let nw = net_worth(conn, reporting, &to)?;
+        let month = from[..7].to_string();
+        let mut flows: BTreeMap<(bool, Currency), i64> = BTreeMap::new(); // (is_income, currency)
+        while let Some((mo, acct, cur, sum)) = rows.get(idx) {
+            if mo.as_str() > month.as_str() {
+                break;
+            }
+            idx += 1;
+            let Some((_, kind, in_nw)) = meta.get(acct) else {
+                continue;
+            };
+            let cur = Currency::new(cur)?;
+            match kind {
+                AccountKind::Asset | AccountKind::Liability if *in_nw => {
+                    *cumulative.entry(cur).or_default() += *sum
+                }
+                AccountKind::Income => *flows.entry((true, cur)).or_default() += *sum,
+                AccountKind::Expense => *flows.entry((false, cur)).or_default() += *sum,
+                _ => {}
+            }
+        }
+        let mut income = Money::zero(reporting);
+        let mut expenses = Money::zero(reporting);
+        for ((is_income, cur), sum) in flows {
+            let natural = if is_income { -sum } else { sum };
+            // flows are valued at the month-end rate; missing rates drop the amount (flagged by period_flow elsewhere)
+            if let Some(v) = rates::convert(conn, Money::new(cur, natural), reporting, &to, POLICY)?
+            {
+                if is_income {
+                    income = income.checked_add(v)?;
+                } else {
+                    expenses = expenses.checked_add(v)?;
+                }
+            }
+        }
+        let mut nw = Some(Money::zero(reporting));
+        for (cur, sum) in &cumulative {
+            if *sum == 0 {
+                continue;
+            }
+            nw = match (
+                nw,
+                rates::convert(conn, Money::new(*cur, *sum), reporting, &to, POLICY)?,
+            ) {
+                (Some(a), Some(b)) => Some(a.checked_add(b)?),
+                _ => None,
+            };
+        }
         out.push(MonthPoint {
-            month: from[..7].to_string(),
-            income: f.income,
-            expenses: f.expenses,
-            net_worth: if nw.missing_rates.is_empty() {
-                Some(nw.net_worth)
-            } else {
-                None
-            },
+            month,
+            income,
+            expenses,
+            net_worth: nw,
         });
     }
     Ok(out)

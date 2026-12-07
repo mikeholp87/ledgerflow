@@ -5,6 +5,7 @@
 
 pub mod accounts;
 pub mod balances;
+pub mod demo;
 mod error;
 pub mod journal;
 pub mod rates;

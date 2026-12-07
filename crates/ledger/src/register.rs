@@ -62,7 +62,19 @@ fn like_escape(s: &str) -> String {
     )
 }
 
-#[allow(clippy::type_complexity)] // raw SQL row tuple, converted immediately
+type RawRow = (
+    i64,
+    i64,
+    String,
+    i64,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    bool,
+);
+
 pub fn register(conn: &Connection, q: &RegisterQuery) -> Result<RegisterPage> {
     let acct = get_account(conn, q.account_id)?;
     let Some(cur) = acct.currency else {
@@ -126,32 +138,19 @@ pub fn register(conn: &Connection, q: &RegisterQuery) -> Result<RegisterPage> {
     let limit_idx = args.len();
     let sql = format!(
         "WITH base AS (
-            SELECT p.id AS pid, e.id AS eid, e.entry_date AS d, p.amount_minor AS amt, p.status AS status,
+            SELECT p.id AS pid, p.entry_id AS eid, p.entry_date AS d, p.amount_minor AS amt, p.status AS status,
                    e.kind AS kind, e.memo AS memo, e.reference AS reference, e.payee_id AS payee_id,
-                   e.voided_by_entry_id IS NOT NULL AS voided,
-                   SUM(p.amount_minor) OVER (ORDER BY e.entry_date, e.id, p.id ROWS UNBOUNDED PRECEDING) AS running
+                   e.voided_by_entry_id IS NOT NULL AS voided
             FROM postings p JOIN journal_entries e ON e.id = p.entry_id
             WHERE p.account_id = ?1)
-         SELECT pid, eid, d, amt, status, kind, memo, reference, py.name AS payee, voided, running
+         SELECT pid, eid, d, amt, status, kind, memo, reference, py.name AS payee, voided
          FROM base LEFT JOIN payees py ON py.id = base.payee_id
          {where_sql}
          ORDER BY d {order}, eid {order}, pid {order}
          LIMIT ?{limit_idx}"
     );
     let mut stmt = conn.prepare(&sql)?;
-    let raw: Vec<(
-        i64,
-        i64,
-        String,
-        i64,
-        String,
-        String,
-        String,
-        String,
-        Option<String>,
-        bool,
-        i64,
-    )> = stmt
+    let raw: Vec<RawRow> = stmt
         .query_map(rusqlite::params_from_iter(args.iter()), |r| {
             Ok((
                 r.get(0)?,
@@ -164,14 +163,51 @@ pub fn register(conn: &Connection, q: &RegisterQuery) -> Result<RegisterPage> {
                 r.get(7)?,
                 r.get(8)?,
                 r.get(9)?,
-                r.get(10)?,
             ))
         })?
         .collect::<std::result::Result<_, _>>()?;
     let has_more = raw.len() > limit as usize;
-    let mut rows = Vec::with_capacity(raw.len().min(limit as usize));
-    for (pid, eid, d, amt, status, kind, memo, reference, payee, voided, running) in
-        raw.into_iter().take(limit as usize)
+    let mut page: Vec<RawRow> = raw.into_iter().take(limit as usize).collect();
+    // Running balances are always computed over the *whole* account (filters
+    // never change them): one indexed range sum for the first row, then the
+    // sums of the gaps between consecutive rows.
+    if q.newest_first {
+        page.reverse();
+    }
+    let mut running: Vec<i64> = Vec::with_capacity(page.len());
+    let range_sum = |lo: Option<(&str, i64, i64)>, hi: (&str, i64, i64)| -> Result<i64> {
+        let v: i64 = match lo {
+            None => conn.query_row(
+                "SELECT COALESCE(SUM(amount_minor), 0) FROM postings
+                 WHERE account_id = ?1 AND (entry_date, entry_id, id) <= (?2, ?3, ?4)",
+                rusqlite::params![q.account_id, hi.0, hi.1, hi.2],
+                |r| r.get(0),
+            )?,
+            Some(lo) => conn.query_row(
+                "SELECT COALESCE(SUM(amount_minor), 0) FROM postings
+                 WHERE account_id = ?1 AND (entry_date, entry_id, id) > (?2, ?3, ?4)
+                   AND (entry_date, entry_id, id) <= (?5, ?6, ?7)",
+                rusqlite::params![q.account_id, lo.0, lo.1, lo.2, hi.0, hi.1, hi.2],
+                |r| r.get(0),
+            )?,
+        };
+        Ok(v)
+    };
+    let mut prev: Option<(&str, i64, i64)> = None;
+    let mut acc = 0i64;
+    for r in &page {
+        let key = (r.2.as_str(), r.1, r.0);
+        acc += range_sum(prev, key)?;
+        running.push(acc);
+        prev = Some(key);
+    }
+    if q.newest_first {
+        page.reverse();
+        running.reverse();
+    }
+    let mut rows = Vec::with_capacity(page.len());
+    for ((pid, eid, d, amt, status, kind, memo, reference, payee, voided), run) in
+        page.into_iter().zip(running)
     {
         let kind = EntryKind::parse(&kind)?;
         rows.push(RegisterRow {
@@ -185,7 +221,7 @@ pub fn register(conn: &Connection, q: &RegisterQuery) -> Result<RegisterPage> {
             memo,
             reference,
             amount: Money::new(cur, amt),
-            running_balance: Money::new(cur, running),
+            running_balance: Money::new(cur, run),
             status: Status::parse(&status)?,
             voided,
         });

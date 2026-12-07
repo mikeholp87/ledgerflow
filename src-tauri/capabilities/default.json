@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal capability: core IPC only. No fs, shell or network plugins are exposed to the webview; file dialogs are opened from Rust.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

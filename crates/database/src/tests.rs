@@ -307,3 +307,36 @@ fn newer_schema_and_tampered_migration_refused() {
         Err(DbError::ChecksumMismatch(1))
     ));
 }
+
+#[test]
+fn prune_keeps_newest_and_ignores_foreign_files() {
+    let d = tempfile::tempdir().unwrap();
+    for n in [
+        "ledgerflow-2026-01-01-000001.lfbackup",
+        "ledgerflow-2026-01-02-000001.lfbackup",
+        "ledgerflow-2026-01-03-000001.lfbackup",
+        "my-own-file.lfbackup",
+        "notes.txt",
+    ] {
+        std::fs::write(d.path().join(n), b"x").unwrap();
+    }
+    assert_eq!(prune_backups(d.path(), 2).unwrap(), 1);
+    assert!(!d
+        .path()
+        .join("ledgerflow-2026-01-01-000001.lfbackup")
+        .exists());
+    assert!(d
+        .path()
+        .join("ledgerflow-2026-01-03-000001.lfbackup")
+        .exists());
+    assert!(
+        d.path().join("my-own-file.lfbackup").exists(),
+        "never touch files we did not name"
+    );
+    assert!(d.path().join("notes.txt").exists());
+    let name = backup_file_name();
+    assert!(
+        name.starts_with("ledgerflow-20") && name.ends_with(".lfbackup"),
+        "{name}"
+    );
+}

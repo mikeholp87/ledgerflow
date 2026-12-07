@@ -1,0 +1,29 @@
+[package]
+name = "ledgerflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "LedgerFlow: local-first personal and small-business finance"
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+tauri.workspace = true
+tauri-plugin-dialog.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rusqlite.workspace = true
+time.workspace = true
+tracing.workspace = true
+finance-core.workspace = true
+database.workspace = true
+ledger.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
