@@ -73,6 +73,58 @@ export function installFakeBackend() {
       rows: [{ cells: [{ t: 'text', v: 'Salary' }, { t: 'text', v: 'income' }, { t: 'money', v: m(500000) }], drill: { category_id: 11, payee_id: null, month: null }, emphasis: false }, { cells: [{ t: 'text', v: 'Total income' }, { t: 'empty' }, { t: 'money', v: m(500000) }], drill: null, emphasis: true }] }),
     report_drill: () => [{ entry_id: 5, date: '2026-12-01', payee: 'Acme', memo: 'Payroll', account: 'Checking', category: 'Salary', amount: m(500000) }],
   })
+  // ---- Phase 3 fakes: one statement with a new line, a repeat, a possible duplicate and a possible transfer
+  type FRow = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  let batches: FRow[] = []
+  const batchRows: Record<number, FRow[]> = {}
+  let committedFile = false
+  let ruleList: FRow[] = []
+  const mkRows = (dup: boolean): FRow[] => {
+    const base = (id: number, row_no: number, date: string, minor: number, payee: string, ext: string): FRow => ({ id, row_no, date, amount: m(minor), payee, memo: '', external_id: ext, check_number: '', status: 'new', status_detail: '', decision: 'import', final_payee: payee, category_id: null, category_name: null, transfer_account_id: null, transfer_account_name: null, tags: [], classification: 'personal', split_count: 0, rule_id: null, rule_name: null, matched: null, entry_id: null })
+    const rows = [base(1, 1, '2026-03-05', -450, 'COFFEE SHOP', 'A1'), base(2, 2, '2026-03-05', -450, 'COFFEE SHOP', 'A2'), base(3, 3, '2026-03-06', -2000, 'GROCER', 'A3'), base(4, 4, '2026-03-07', 50000, 'CARD PAYMENT', 'A4')]
+    if (dup) return rows.map((r) => ({ ...r, status: 'duplicate', status_detail: 'this transaction id was already imported', decision: 'skip' }))
+    rows[2] = { ...rows[2], status: 'possible_duplicate', status_detail: 'an entry with the same amount already exists within a few days', decision: 'match', matched: { entry_id: 7, date: '2026-03-05', payee: 'Grocer', memo: '', kind: 'expense' } }
+    rows[3] = { ...rows[3], status: 'transfer_candidate', status_detail: 'looks like the other side of a transfer already imported as uncategorised', decision: 'import', matched: { entry_id: 8, date: '2026-03-07', payee: 'Card payment', memo: '', kind: 'expense' } }
+    return rows
+  }
+  const countsOf = (rows: FRow[]) => { const c = (k: string, v: string) => rows.filter((r) => r[k] === v).length; return { total: rows.length, new: c('status', 'new'), duplicate: c('status', 'duplicate'), possible_duplicate: c('status', 'possible_duplicate'), transfer_candidate: c('status', 'transfer_candidate'), conflict: 0, wrong_currency: 0, will_import: c('decision', 'import'), will_skip: c('decision', 'skip'), will_match: c('decision', 'match'), will_transfer: c('decision', 'transfer') } }
+  const batchOut = (b: FRow) => ({ ...b, counts: countsOf(batchRows[b.id] ?? []) })
+  Object.assign(handlers, {
+    choose_file: () => '/tmp/stmt.ofx',
+    import_inspect: () => ({ file_name: 'stmt.ofx', format: 'ofx', size_bytes: 2048, csv: null, statements: [{ index: 0, format: 'ofx', account_ref: '••••1234', bank_id: '1', account_type: 'CHECKING', currency: 'USD', transactions: 4, errors: [], error_count: 0, warnings: [], ledger_balance: m(123456), balance_date: '2026-03-31', first_date: '2026-03-05', last_date: '2026-03-07', sample: [{ date: '2026-03-05', amount: m(-450), payee: 'COFFEE SHOP' }, { date: '2026-03-07', amount: m(50000), payee: 'CARD PAYMENT' }] }] }),
+    import_stage: () => {
+      const id = batches.length + 1
+      const same = committedFile ? '2026-03-08T10:00:00Z' : null
+      batches.push({ id, uuid: String(id), source_format: 'ofx', file_name: 'stmt.ofx', account_id: 1, account_name: 'Checking', currency: 'USD', status: 'staged', created_at: '2026-03-08T10:00:00Z', committed_at: null, rolled_back_at: null, rollback_reason: '', statement_balance: m(123456), statement_balance_date: '2026-03-31', parse_errors: [], warnings: [] })
+      batchRows[id] = mkRows(committedFile)
+      return { batch_id: id, same_file_committed_at: same, parse_error_count: 0 }
+    },
+    import_batch_get: (a: Record<string, any>) => batchOut(batches.find((b) => b.id === a.batchId)!), // eslint-disable-line @typescript-eslint/no-explicit-any
+    import_batches: () => [...batches].reverse().map(batchOut),
+    import_rows: (a: Record<string, any>) => (batchRows[a.batchId] ?? []).filter((r) => !a.status || r.status === a.status), // eslint-disable-line @typescript-eslint/no-explicit-any
+    import_set_decision: (a: Record<string, any>) => { (batchRows[a.batchId] ?? []).forEach((r) => { if (a.rowIds.includes(r.id)) r.decision = a.decision }); return a.rowIds.length }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    import_set_row: (a: Record<string, any>) => { const r = batchRows[a.batchId]?.find((x) => x.id === a.rowId); if (r) { r.category_id = a.fields.category_id; r.transfer_account_id = a.fields.transfer_account_id } return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    import_set_category: (a: Record<string, any>) => { (batchRows[a.batchId] ?? []).forEach((r) => { if (a.rowIds.includes(r.id)) r.category_id = a.categoryId }); return a.rowIds.length }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    import_commit: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const rows = batchRows[a.batchId] ?? []
+      const b = batches.find((x) => x.id === a.batchId)!
+      b.status = 'committed'; b.committed_at = '2026-03-08T10:05:00Z'; committedFile = true
+      const n = (d: string) => rows.filter((r) => r.decision === d).length
+      return { imported: n('import'), matched: n('match'), transferred: n('transfer'), skipped: n('skip'), unresolved_transfer_candidates: rows.filter((r) => r.status === 'transfer_candidate' && r.decision === 'import').length }
+    },
+    import_discard: (a: Record<string, any>) => { batches = batches.filter((b) => b.id !== a.batchId); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    import_rollback: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (!String(a.reason).trim()) return Promise.reject({ code: 'validation', message: 'give a reason' })
+      const b = batches.find((x) => x.id === a.batchId)!; b.status = 'rolled_back'; b.rollback_reason = a.reason; committedFile = false
+      return { voided: 2, unlinked: 4, restored: 1 }
+    },
+    import_profiles: () => [], import_profile_save: () => 1, import_profile_delete: () => null,
+    rules_list: () => ruleList,
+    rule_create: (a: Record<string, any>) => { ruleList.push({ id: ruleList.length + 1, ...a.input }); return ruleList.length }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    rule_update: (a: Record<string, any>) => { ruleList = ruleList.map((r) => (r.id === a.id ? { id: a.id, ...a.input } : r)); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    rule_delete: (a: Record<string, any>) => { ruleList = ruleList.filter((r) => r.id !== a.id); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    rule_test: (a: Record<string, any>) => (String(a.payee).toLowerCase().includes('coffee') ? { category: 10, payee: null, tags: [], classification: null, transfer_account: null, rule_ids: [1] } : { category: null, payee: null, tags: [], classification: null, transfer_account: null, rule_ids: [] }), // eslint-disable-line @typescript-eslint/no-explicit-any
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

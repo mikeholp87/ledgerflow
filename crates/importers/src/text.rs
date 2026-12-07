@@ -36,16 +36,14 @@ pub fn decode_text(bytes: &[u8]) -> Result<String> {
 
 fn utf16(b: &[u8], big: bool) -> String {
     let units: Vec<u16> = b
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| {
-            let (x, y) = (
-                c.first().copied().unwrap_or(0),
-                c.get(1).copied().unwrap_or(0),
-            );
             if big {
-                u16::from_be_bytes([x, y])
+                u16::from_be_bytes(*c)
             } else {
-                u16::from_le_bytes([x, y])
+                u16::from_le_bytes(*c)
             }
         })
         .collect();

@@ -17,4 +17,4 @@
 - Reconciliation reopen and budget transfers write audit events (no secrets or amounts beyond what is needed).
 
 ## Not implemented yet (do not assume)
-OS keyring auto-unlock · encrypted attachments · audit log UI · import hardening (XXE/CSV injection/zip limits — no importers exist yet) · code signing · signed auto-update · Windows file ACLs · secret redaction beyond "never log secrets" · independent review.
+OS keyring auto-unlock · encrypted attachments · audit log UI · import fuzzing (importers have size/row caps, no entity expansion, string-only XLSX cells and formula-neutral CSV, but are not fuzzed) · code signing · signed auto-update · Windows file ACLs · secret redaction beyond "never log secrets" · independent review.

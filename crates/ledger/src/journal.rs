@@ -302,15 +302,15 @@ pub(crate) fn replace_entry_tx(
     reason: &str,
 ) -> Result<()> {
     let st = entry_state(tx, id)?;
-    ensure_editable(&tx, id, &st, "editing it")?;
-    let (date, posted) = validate(&tx, e)?;
+    ensure_editable(tx, id, &st, "editing it")?;
+    let (date, posted) = validate(tx, e)?;
     let payee_id = e
         .payee
         .as_deref()
         .filter(|p| !p.trim().is_empty())
-        .map(|p| get_or_create_payee(&tx, p))
+        .map(|p| get_or_create_payee(tx, p))
         .transpose()?;
-    save_revision(&tx, id, st.revision, reason)?;
+    save_revision(tx, id, st.revision, reason)?;
     tx.execute("DELETE FROM postings WHERE entry_id = ?1", [id])?;
     tx.execute("DELETE FROM transaction_tags WHERE entry_id = ?1", [id])?;
     tx.execute(
@@ -329,7 +329,7 @@ pub(crate) fn replace_entry_tx(
             now_rfc3339()
         ],
     )?;
-    insert_children(&tx, id, e)?;
+    insert_children(tx, id, e)?;
     Ok(())
 }
 
@@ -344,13 +344,13 @@ pub fn void_entry(conn: &mut Connection, id: EntryId, reason: &str) -> Result<En
 /// Same as [`void_entry`], inside a caller-owned transaction (import rollback).
 pub(crate) fn void_entry_tx(tx: &Transaction, id: EntryId, reason: &str) -> Result<EntryId> {
     let st = entry_state(tx, id)?;
-    ensure_editable(&tx, id, &st, "voiding it")?;
+    ensure_editable(tx, id, &st, "voiding it")?;
     let (date, payee_id): (String, Option<i64>) = tx.query_row(
         "SELECT entry_date, payee_id FROM journal_entries WHERE id = ?1",
         [id],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    save_revision(&tx, id, st.revision, &format!("void: {reason}"))?;
+    save_revision(tx, id, st.revision, &format!("void: {reason}"))?;
     let now = now_rfc3339();
     tx.execute(
         "INSERT INTO journal_entries (uuid, entry_date, kind, payee_id, memo, reverses_entry_id, created_at, updated_at)

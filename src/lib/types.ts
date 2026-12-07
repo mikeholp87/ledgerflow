@@ -83,7 +83,7 @@ export interface BackupPreview {
   manifest: { format_version: number; schema_version: number; created_at: string; db_sha256: string; db_size: number }
   workspace_name: string; account_count: number; entry_count: number
 }
-export type FileKind = 'open_vault' | 'new_vault' | 'open_backup' | 'save_backup' | 'backup_dir'
+export type FileKind = 'open_vault' | 'new_vault' | 'open_backup' | 'save_backup' | 'backup_dir' | 'open_statement'
 
 // ------------------------------------------------------------------ Phase 2
 export type Method = 'category' | 'zero_based' | 'envelope' | 'percentage' | 'fifty_thirty_twenty' | 'custom'
@@ -192,4 +192,62 @@ export interface Report {
 }
 export interface DrillRow { entry_id: number; date: string; payee: string | null; memo: string; account: string; category: string; amount: Money }
 export interface SavedReport { id: number; name: string; request: ReportRequest }
-export type FileKindExt = FileKind | 'save_report_csv' | 'save_report_html'
+export type FileKindExt = FileKind | 'save_report_csv' | 'save_report_html' | 'save_report_xlsx'
+
+// ------------------------------------------------------------------ Phase 3
+export type DateFormat = 'ymd' | 'mdy' | 'dmy'
+export type AmountStyle = 'dot' | 'comma' | 'auto'
+export type AmountCols =
+  | { mode: 'signed'; col: number }
+  | { mode: 'debit_credit'; debit_col: number; credit_col: number }
+  | { mode: 'directed'; amount_col: number; direction_col: number; debit_values: string[]; credit_values: string[] }
+export interface CsvMapping {
+  has_header: boolean; delimiter: string | null; skip_rows: number; date_col: number; date_format: DateFormat
+  amount: AmountCols; amount_style: AmountStyle; invert_sign: boolean; payee_col: number | null; memo_cols: number[]
+  id_col: number | null; check_col: number | null; currency_col: number | null; category_col: number | null
+}
+export interface CsvPreview { delimiter: string; headers: string[]; sample: string[][]; total_rows: number; suggested: CsvMapping }
+export interface RowError { row_no: number; message: string }
+export interface StatementSummary {
+  index: number; format: string; account_ref: string; bank_id: string; account_type: string; currency: string | null
+  transactions: number; errors: RowError[]; error_count: number; warnings: string[]; ledger_balance: Money | null
+  balance_date: string | null; first_date: string | null; last_date: string | null
+  sample: { date: string; amount: Money; payee: string }[]
+}
+export interface InspectResult { file_name: string; format: 'csv' | 'ofx' | 'qfx' | 'qif'; size_bytes: number; csv: CsvPreview | null; statements: StatementSummary[] }
+export interface TextOptions { delimiter?: string | null; date_format?: DateFormat | null; amount_style?: AmountStyle | null; currency?: string | null }
+export interface StageRequest {
+  path: string; account_id: number; statement_index: number | null; csv_mapping: CsvMapping | null
+  date_format: DateFormat | null; amount_style: AmountStyle | null
+}
+export interface StageOut { batch_id: number; same_file_committed_at: string | null; parse_error_count: number }
+export type Decision = 'import' | 'skip' | 'match' | 'transfer'
+export type RowStatus = 'new' | 'duplicate' | 'possible_duplicate' | 'transfer_candidate' | 'conflict' | 'wrong_currency'
+export interface ImportCounts {
+  total: number; new: number; duplicate: number; possible_duplicate: number; transfer_candidate: number; conflict: number
+  wrong_currency: number; will_import: number; will_skip: number; will_match: number; will_transfer: number
+}
+export interface BatchInfo {
+  id: number; uuid: string; source_format: string; file_name: string; account_id: number; account_name: string; currency: string
+  status: 'staged' | 'committed' | 'rolled_back' | 'discarded'; created_at: string; committed_at: string | null
+  rolled_back_at: string | null; rollback_reason: string; statement_balance: Money | null; statement_balance_date: string | null
+  parse_errors: RowError[]; warnings: string[]; counts: ImportCounts
+}
+export interface ImportRow {
+  id: number; row_no: number; date: string; amount: Money; payee: string; memo: string; external_id: string | null
+  check_number: string; status: RowStatus; status_detail: string; decision: Decision; final_payee: string
+  category_id: number | null; category_name: string | null; transfer_account_id: number | null; transfer_account_name: string | null
+  tags: string[]; classification: string; split_count: number; rule_id: number | null; rule_name: string | null
+  matched: { entry_id: number; date: string; payee: string | null; memo: string; kind: string } | null; entry_id: number | null
+}
+export interface RowFields { payee: string; category_id: number | null; transfer_account_id: number | null; tags: string[]; classification: 'personal' | 'business' }
+export interface CommitResult { imported: number; matched: number; transferred: number; skipped: number; unresolved_transfer_candidates: number }
+export interface RollbackResult { voided: number; unlinked: number; restored: number }
+export interface ImportProfile { id: number; name: string; mapping: CsvMapping }
+export type RuleField = 'payee' | 'memo' | 'amount' | 'direction' | 'account'
+export type RuleOp = 'contains' | 'equals' | 'starts_with' | 'ends_with' | 'regex' | 'gt' | 'gte' | 'lt' | 'lte' | 'is'
+export interface RuleCondition { field: RuleField; op: RuleOp; value: string }
+export interface RuleActions { set_category: number | null; set_payee: string | null; add_tags: string[]; set_classification: 'personal' | 'business' | null; transfer_account: number | null }
+export interface RuleInput { name: string; priority: number; enabled: boolean; conditions: RuleCondition[]; actions: RuleActions }
+export interface Rule extends RuleInput { id: number }
+export interface RuleApplied { category: number | null; payee: string | null; tags: string[]; classification: string | null; transfer_account: number | null; rule_ids: number[] }

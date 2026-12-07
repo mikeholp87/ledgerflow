@@ -31,3 +31,14 @@
 | 27 | Report export dialog is opened from Rust; CSV sanitises text cells only; HTML is script-free | Webview never supplies a file path; spreadsheet formula injection neutralised without corrupting numbers (a test caught the first version sanitising negatives). |
 | 28 | XLSX/PDF exports deferred to Phase 3 | CSV/HTML cover Phase 2; avoids heavy dependencies before need. |
 | 29 | IPC tested end-to-end with Tauri's mock runtime | Verifies argument naming/serialisation for every command against the real backend. |
+| 30 | Importers are a separate pure crate (bytes → typed rows) | No DB/network/filesystem in parsers keeps them testable and the attack surface small; staging and posting stay in `ledger`. |
+| 31 | Staged rows are not ledger rows; commit is one transaction through the normal write path | A half-reviewed import can't change a balance; a failure leaves nothing behind. |
+| 32 | Institution id dedup is per account and backed by a partial unique index; id-less lines use fingerprints compared with multiplicity | Scenario F (identical purchases, different ids) and re-importing a file that legitimately contains two identical lines both work; the DB refuses double posting even if app logic regressed. |
+| 33 | Fuzzy matches are shown, never silently dropped; default is to *link* (mark cleared) rather than skip | Linking changes no amount, so a wrong guess is harmless and visible; skipping could lose a real transaction. |
+| 34 | Transfer candidates only come from *uncategorised* counterparts and are never converted without a choice | A categorised expense was categorised on purpose; conversion is a visible, revisioned edit and is reversible by rollback. |
+| 35 | Rollback voids by reversal and is refused for reconciled/edited-since/depended-on entries | Consistent with "no hard deletes"; avoids undoing on top of later work. |
+| 36 | A statement must match the target account's currency; other-currency lines are held, not converted | No invented exchange rates; the user imports each currency into its own account. |
+| 37 | Rules run only on lines being imported; regex uses the linear-time `regex` crate with size limits | Rules can't rewrite posted history; a hostile or careless pattern can't hang the app. |
+| 38 | XLSX via `rust_xlsxwriter` (MIT/Apache); PDF not implemented | Text as string cells (no formula execution); PDF needs font embedding for non-Latin payees, so printing the HTML report is the honest option for now. |
+| 39 | `0003_imports.sql` was edited (one index added, then removed) before it was ever pushed or applied | Pre-release only; applied migrations remain immutable after release. |
+

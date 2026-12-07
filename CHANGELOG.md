@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — unreleased (Phase 3: imports and automation)
+- New `importers` crate: CSV (mapping, suggestions, saved profiles), OFX/QFX (SGML + XML), QIF; exact amounts, no silent rounding
+- Schema v3 (`0003_imports`): import batches/rows/links with a partial unique index on (account, institution id), profiles, rules; tested v1→v3 upgrade
+- Import flow: stage → review → confirm; duplicate detection (id, fingerprint with multiplicity, fuzzy), transfer matching, conflict reporting, multi-currency guard, all-or-nothing commit, audited rollback
+- Rules engine (payee/memo/amount/direction/account → category, payee, tags, classification, transfer) with linear-time regex
+- XLSX report export; Import and Rules pages; 20 IPC commands with round-trip tests
+- Acceptance scenarios E and F pass
+
 ## 0.2.0 — unreleased (Phase 2: practical budgeting)
 - Schema v2 (`0002_planning`): budgets, recurring schedules, goals, reconciliations, saved reports; tested v1→v2 upgrade with pre-migration backup
 - Budget Planner: six methods, rollovers, envelope no-new-money guard, suggestions, templates, prior-year comparison

@@ -23,6 +23,8 @@ export function CommandPalette() {
     { id: 'goals', label: 'Go to Savings Goals', run: () => go('goals') },
     { id: 'rec', label: 'Go to Reconciliation', run: () => go('reconcile') },
     { id: 'rep', label: 'Go to Reports', run: () => go('reports') },
+    { id: 'imp', label: 'Import statements', run: () => go('import') },
+    { id: 'rul', label: 'Go to Rules', run: () => go('rules') },
     { id: 'set', label: 'Go to Settings', run: () => go('settings') },
     { id: 'road', label: 'View roadmap', run: () => go('roadmap') },
     { id: 'bk', label: 'Create backup now', run: () => { api.backupCreate(null).then((r) => toast('success', `Backup verified: ${r.path}`)).catch((e: Error) => toast('error', e.message)) } },

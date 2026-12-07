@@ -118,6 +118,7 @@ struct Chart {
 }
 
 impl Chart {
+    #[allow(clippy::type_complexity)]
     fn load(conn: &Connection) -> Result<Self> {
         let mut stmt = conn.prepare(
             "SELECT a.id, a.kind, lower(a.name), lower(p.name), a.currency

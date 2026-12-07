@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target, FileUp, Wand2 } from 'lucide-react'
 import { api } from '@/lib/ipc'
 import { RANGE_LABELS, rangeFor, type RangeKey, isValidIsoDate } from '@/lib/dates'
 import { Badge, Button, Input, Select } from '@/components/ui'
@@ -17,6 +17,8 @@ import { Bills } from '@/features/bills/Bills'
 import { Goals } from '@/features/goals/Goals'
 import { Reconcile } from '@/features/reconcile/Reconcile'
 import { Reports } from '@/features/reports/Reports'
+import { Import } from '@/features/imports/Import'
+import { Rules } from '@/features/rules/Rules'
 import { CommandPalette } from './CommandPalette'
 
 const NAV: { group: string; items: { id: Page; label: string; icon: React.ReactNode }[] }[] = [
@@ -33,6 +35,10 @@ const NAV: { group: string; items: { id: Page; label: string; icon: React.ReactN
   ] },
   { group: 'Analytics', items: [
     { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} /> },
+  ] },
+  { group: 'Automation', items: [
+    { id: 'import', label: 'Import statements', icon: <FileUp size={18} /> },
+    { id: 'rules', label: 'Rules', icon: <Wand2 size={18} /> },
   ] },
   { group: 'Tools', items: [
     { id: 'settings', label: 'Settings', icon: <Cog size={18} /> },
@@ -112,6 +118,8 @@ export function Shell() {
             {page === 'bills' && <Bills />}
             {page === 'goals' && <Goals />}
             {page === 'reports' && <Reports />}
+            {page === 'import' && <Import />}
+            {page === 'rules' && <Rules />}
             {page === 'settings' && <Settings />}
             {page === 'roadmap' && <Roadmap />}
           </main>

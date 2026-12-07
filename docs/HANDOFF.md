@@ -1,15 +1,15 @@
-# Handoff (session 2 → next)
+# Handoff (session 3 → next)
 
 Read `CLAUDE.md`, then `docs/PROJECT_STATUS.md`. Everything below is verified unless marked.
 
 ## Where things are
-- Rust: `crates/finance-core`, `crates/database` (migrations `0001_core.sql`, `0002_planning.sql`), `crates/ledger` (`tx.rs` builders, `journal.rs` write path, `balances.rs`, `register.rs`, **`budget.rs`, `recurring.rs`, `goals.rs`, `reconcile.rs`, `reports.rs`, `dateutil.rs`**, `demo.rs`, `examples/bench.rs`), `src-tauri/src/{commands,state,error,main,ipc_tests}.rs`.
-- Frontend: `src/features/{onboarding,dashboard,accounts,transactions,budget,bills,goals,reconcile,reports,settings,roadmap}`, `src/components` (Shell, Chart lazy ECharts, CommandPalette, ui/), `src/lib/{ipc,money,dates,types}.ts`, `src/stores`.
+- Rust: `crates/finance-core`, `crates/database` (migrations `0001_core.sql`, `0002_planning.sql`, `0003_imports.sql`), **`crates/importers`** (pure CSV/OFX/QFX/QIF parsers: bytes in, `ParsedStatement` out; no DB, no I/O), `crates/ledger` (`tx.rs` builders, `journal.rs` write path, `balances.rs`, `register.rs`, `budget.rs`, `recurring.rs`, `goals.rs`, `reconcile.rs`, `reports.rs`, `dateutil.rs`, **`import.rs` (stage/review/commit/rollback), `rules.rs`, `xlsx.rs`**, `demo.rs`, `examples/bench.rs`, `examples/import_bench.rs`), `src-tauri/src/{commands,state,error,main,ipc_tests}.rs`.
+- Frontend: `src/features/{onboarding,dashboard,accounts,transactions,budget,bills,goals,reconcile,reports,imports,rules,settings,roadmap}`, `src/components` (Shell, Chart lazy ECharts, CommandPalette, ui/), `src/lib/{ipc,money,dates,types}.ts`, `src/stores`.
 - Tests: `crates/*/src/tests.rs`, `crates/ledger/tests/`, `src/**/*.test.ts(x)`, `e2e/`. CI: `.github/workflows/`.
 
 ## How to add a feature (pattern)
 1. Pure/domain logic + SQL in `crates/ledger` with tests (acceptance + property where money moves).
-2. New table/column → **new** numbered migration (next is `0003`); never edit `0001`/`0002`. Add a v(n-1)→v(n) upgrade test like `v1_vault_upgrades_to_current_schema…`.
+2. New table/column → **new** numbered migration (next is `0004`); never edit `0001`–`0003` once released (0003 was edited during Phase 3 development before any push). Add a v(n-1)→v(n) upgrade test like `v1_vault_upgrades_to_current_schema…`.
 3. Typed command in `src-tauri/src/commands.rs`, register in `main.rs`; mirror the type in `src/lib/types.ts` and wrapper in `ipc.ts` (JS arg names are camelCase of Rust param names).
 4. UI + Vitest/e2e; update docs and `PROJECT_STATUS.md`.
 
@@ -25,8 +25,12 @@ Read `CLAUDE.md`, then `docs/PROJECT_STATUS.md`. Everything below is verified un
 - SQLCipher logs `ERROR CORE hmac check failed` on wrong-key tests — expected.
 - pnpm 12 reports `@tanstack/react-table skills` awaiting build-script approval; not needed.
 
+- **Imports:** a `ParsedStatement` is staged into `import_rows` (no ledger effect), reviewed, then `import::commit` posts everything in ONE transaction through `post_entry_tx`/`replace_entry_tx`. `import_links` ties statement lines to entries; its partial unique index (account, external id) is the last line of defence against double posting, and rollback deactivates links so a corrected file can be re-imported. Matched/converted existing entries keep undo data in `import_rows.undo_json`. Rollback is refused if a *later* batch links the same entries.
+- Statement files are only read from a path chosen in the Rust file dialog (`choose_file` → `open_statement`) and re-validated in `read_statement`.
+- The repo folder was renamed `moneydesk` → `ledgerflow` to match GitHub; old `/home/mikeh/Projects/moneydesk` paths in old logs/memory are stale.
+
 ## Git
-Local commits on `main` (tracking `origin` = github.com/mikeholp87/moneydesk). Phase 1 was pushed on request; the Phase 2 commits are **not pushed** — ask the user before pushing.
+Local commits on `main` (tracking `origin` = github.com/mikeholp87/ledgerflow). Phases 1 and 2 are pushed. The Phase 3 commits are **not pushed** — ask the user before pushing.
 
 ## Recommended next steps
-See PROJECT_STATUS "Remaining tasks". Start with Phase 2 reconciliation + recurring (they unlock scenarios I and the reconciled-status protection).
+See PROJECT_STATUS "Remaining tasks". Try real bank files first (see PROJECT_STATUS), then Phase 4.

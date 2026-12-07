@@ -59,7 +59,7 @@ fn detect_delimiter(text: &str) -> u8 {
         .take(10)
         .collect();
     let mut best = (b',', 0usize);
-    for d in [b',', b';', b'\t', b'|'] {
+    for d in b",;\t|".iter().copied() {
         let counts: Vec<usize> = lines
             .iter()
             .map(|l| l.bytes().filter(|b| *b == d).count())
@@ -88,7 +88,7 @@ fn read_records(text: &str, delim: u8) -> Result<Vec<(usize, Vec<String>)>> {
     let (mut last_off, mut line) = (0usize, 1usize);
     for rec in rdr.records() {
         let rec = rec.or_else(|e| bad(format!("could not read CSV: {e}")))?;
-        if out.len() >= MAX_ROWS + 1 {
+        if out.len() > MAX_ROWS {
             return bad(format!("more than {MAX_ROWS} rows; split the file"));
         }
         // The csv reader skips blank lines without counting them, so derive the

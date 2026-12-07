@@ -1,4 +1,4 @@
-# Database schema (v2)
+# Database schema (v3)
 
 SQLCipher 4.20 (AES-256, page HMAC, PBKDF2-HMAC-SHA512 256k iterations by SQLCipher default), WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`. Source: `crates/database/migrations/0001_core.sql`.
 
@@ -25,4 +25,8 @@ exchange_rates · application_settings · audit_events · schema_migrations
 `budgets` · `budget_allocations (budget, category, period_key, planned_minor ≥ 0, percent)` · `category_buckets` · `recurring_schedules` · `schedule_price_changes` · `scheduled_occurrences` (UNIQUE idempotency key and (schedule, due_date); CHECK posted ⇔ entry_id set) · `savings_goals` · `goal_allocations` (earmarks) · `goal_events` (progress history) · `reconciliations` (partial UNIQUE index: one in-progress per account) · `reconciliation_items` · `saved_reports`. Planning rows never reference ledger balances; occurrences/reconciliations link to entries/postings by id only.
 Upgrade path tested: a real v1 vault opens, gets a verified `<vault>.pre-migration-v1.lfbackup`, migrates to v2 and keeps its data.
 
-Planned tables (not yet created): loans, securities/lots, invoices/clients, import batches, rules, attachments, bank connections.
+## Schema v3 (`0003_imports.sql`)
+`import_batches` (file name + SHA-256, target account, status staged/committed/rolled_back/discarded, statement balance, parse errors/warnings, rollback reason) · `import_rows` (one per statement line: parsed fields, fingerprint, status, matched entry, decision, category/transfer/tags/splits, created entry, undo data) · `import_links` (statement line ↔ ledger entry; **partial UNIQUE (account_id, external_id) WHERE active** is the database guarantee that an institution id is never posted twice; deactivated on rollback) · `import_profiles` (saved CSV mappings) · `transaction_rules` (conditions/actions as JSON validated in Rust). Staging tables never affect balances.
+Upgrade path tested: v1 vault → v3 keeps data and writes `<vault>.pre-migration-v1.lfbackup`.
+
+Planned tables (not yet created): loans, securities/lots, invoices/clients, attachments, bank connections.

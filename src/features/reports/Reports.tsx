@@ -60,7 +60,7 @@ export function Reports() {
   const run = useQuery({ queryKey: ['report', submitted], enabled: !!submitted, queryFn: () => api.reportRun(submitted!) })
   const rep: Report | undefined = run.data
   const drill = useQuery({ queryKey: ['drill', submitted, drillRow?.drill], enabled: !!submitted && !!drillRow, queryFn: () => api.reportDrill(submitted!, drillRow!.drill) })
-  const exp = useMutation({ mutationFn: (f: 'csv' | 'html') => api.reportExport(request, f), onSuccess: (p) => { if (p) toast('success', `Saved ${p}`) }, onError: (e: Error) => toast('error', e.message) })
+  const exp = useMutation({ mutationFn: (f: 'csv' | 'html' | 'xlsx') => api.reportExport(request, f), onSuccess: (p) => { if (p) toast('success', `Saved ${p}`) }, onError: (e: Error) => toast('error', e.message) })
   const save = useMutation({ mutationFn: () => api.reportSave(saveName, request), onSuccess: () => { toast('success', 'Report configuration saved.'); setSaveName(''); void qc.invalidateQueries({ queryKey: ['saved-reports'] }) }, onError: (e: Error) => toast('error', e.message) })
   const del = useMutation({ mutationFn: (id: number) => api.reportSavedDelete(id), onSuccess: () => void qc.invalidateQueries({ queryKey: ['saved-reports'] }) })
   const loadSaved = (r: ReportRequest) => { setKind(r.kind); setFrom(r.from); setTo(r.to); setRange('custom'); setFilters({ ...emptyFilters(), ...r.filters, tags: [] }); setTags(r.filters.tags.join(', ')); if (r.budget_id) setBudgetId(String(r.budget_id)); if (r.period_key) setPeriod(r.period_key); setSubmitted(r); setDrillRow(null) }
@@ -103,6 +103,7 @@ export function Reports() {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button variant="primary" disabled={badRange} onClick={() => { setSubmitted(request); setDrillRow(null) }}><Play size={14} /> Run report</Button>
           <Button disabled={badRange || exp.isPending} onClick={() => exp.mutate('csv')}><Download size={14} /> Export CSV</Button>
+          <Button disabled={badRange || exp.isPending} onClick={() => exp.mutate('xlsx')}><Download size={14} /> Export XLSX</Button>
           <Button disabled={badRange || exp.isPending} onClick={() => exp.mutate('html')}><FileText size={14} /> Export HTML</Button>
           <Button disabled={!rep} onClick={() => window.print()}><Printer size={14} /> Print</Button>
           <div className="flex-1" />

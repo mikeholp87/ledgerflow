@@ -2,7 +2,7 @@
 
 Private, offline-first personal and small-business finance for Linux and Windows. Double-entry ledger underneath, a friendly interface on top. No account, no subscription, no telemetry.
 
-> **Status: Phases 1–2 (secure core + practical budgeting).** Usable for manual bookkeeping, budgeting, bills, goals, reconciliation and reports. Bank/statement imports, rules, invoices, forecasts, investments and integrations are **not built yet** — see [docs/ROADMAP.md](docs/ROADMAP.md). Not independently audited; see [SECURITY.md](SECURITY.md).
+> **Status: Phases 1–3 (secure core, practical budgeting, imports and rules).** Usable for bookkeeping, budgeting, bills, goals, reconciliation, reports and importing CSV/OFX/QFX/QIF statements. Bank sync, invoices, forecasts, investments and other integrations are **not built yet** — see [docs/ROADMAP.md](docs/ROADMAP.md). Not independently audited; see [SECURITY.md](SECURITY.md).
 
 ## What works today
 - Encrypted vault (SQLCipher), passphrase change, auto-lock, daily verified backups, restore into a new vault
