@@ -1,13 +1,12 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient } from './lib/queryClient'
 import { App } from './App'
 import { applyUi } from './stores/ui'
 import './styles/index.css'
 
-export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 5_000 } },
-})
+export const queryClient = createQueryClient()
 applyUi()
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', applyUi)
 

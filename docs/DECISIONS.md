@@ -60,3 +60,9 @@
 | 56 | Tax labels are user-defined text on categories; unlabelled categories are listed, not hidden | The app organises, it does not decide what is deductible or file anything. |
 | 57 | The accountant export contains business entries only and states known gaps (e.g. missing exchange rates) | No personal data leaks into what is sent to a third party; nothing silently omitted. |
 | 58 | Migrations 0008 and 0009 are separate and were not edited after commit | Keeps applied migrations immutable. |
+| 59 | Public `replace_entry`/`void_entry` refuse entries owned by an invoice, payment, trade or valuation; the module-internal `*_tx` variants stay unrestricted | Owners change their own entries; the register must not (it desynced documents from the books). Found by audit. |
+| 60 | Voiding an entry deactivates its `import_links` row | A voided entry no longer represents its statement line; the line may be imported again. The update filters `active = 1` so it uses the partial index. |
+| 61 | `list_invoices` has no row limit | Aging, sales tax and overview aggregate the list; a silent cap would understate them. |
+| 62 | `[profile.release] overflow-checks = true` | A finance app must fail loudly, never wrap. Benchmarks showed no measurable change. |
+| 63 | Every successful mutation invalidates the whole query cache | Per-page invalidation lists forget caches; correctness over a few extra refetches. |
+| 64 | Confirmations are an in-app `ConfirmDialog`, never `window.confirm` | Not reliable in a desktop webview, not testable, not styled for contrast. |

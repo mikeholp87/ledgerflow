@@ -61,3 +61,22 @@ export function parseAmount(input: string, currency: string): Money | null {
 }
 
 export const money = (currency: string, minor: string | number | bigint): Money => ({ currency, minor: String(minor) })
+
+/**
+ * Exact `a * b` of two plain non-negative decimal strings, rounded half-even to `exp` decimal places and
+ * returned as minor units (BigInt arithmetic only, never floats). Returns null for anything that is not
+ * a plain decimal (no signs, exponents or separators).
+ */
+export function mulDecimalToMinor(a: string, b: string, exp: number): bigint | null {
+  const plain = /^(\d+)(?:\.(\d+))?$/
+  const ma = plain.exec(a.trim()), mb = plain.exec(b.trim())
+  if (!ma || !mb) return null
+  const [, ai = '', af = ''] = ma, [, bi = '', bf = ''] = mb
+  const product = BigInt(ai + af) * BigInt(bi + bf)
+  const scale = af.length + bf.length
+  if (scale <= exp) return product * 10n ** BigInt(exp - scale)
+  const div = 10n ** BigInt(scale - exp)
+  const q = product / div, r = product % div, twice = r * 2n
+  if (twice > div || (twice === div && q % 2n === 1n)) return q + 1n
+  return q
+}

@@ -361,7 +361,7 @@ function ReviewStep({ batchId, onDone, onClose }: { batchId: number; onDone: (r:
               const sign = r.amount.minor.startsWith('-')
               const cur = r.transfer_account_id ? `a:${r.transfer_account_id}` : r.category_id ? `c:${r.category_id}` : ''
               return (
-                <tr key={r.id} className={`border-b border-border align-top ${r.decision === 'skip' ? 'opacity-70' : ''}`}>
+                <tr key={r.id} className={`border-b border-border align-top ${r.decision === 'skip' ? 'text-muted' : ''}`}>
                   <td className="p-2 whitespace-nowrap">{r.date}</td>
                   <td className="max-w-xs py-2"><div className="truncate font-medium" title={r.final_payee || r.payee}>{r.final_payee || r.payee || '—'}</div>
                     {r.memo && <div className="truncate text-xs text-muted" title={r.memo}>{r.memo}</div>}

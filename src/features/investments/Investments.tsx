@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/ipc'
-import { formatMoney, parseAmount } from '@/lib/money'
+import { exponentOf, formatMoney, mulDecimalToMinor, parseAmount } from '@/lib/money'
 import { today } from '@/lib/dates'
 import type { Position, SecurityKind, Security } from '@/lib/types'
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, Select, Spinner } from '@/components/ui'
@@ -79,7 +79,7 @@ function PortfolioTab() {
           <table aria-label="Holdings" className="w-full min-w-[56rem] text-sm">
             <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-1">Security</th><th>Account</th><th className="text-right">Quantity</th><th className="text-right">Cost basis</th><th className="text-right">Price</th><th className="text-right">Market value</th><th className="text-right">Gain</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{p?.positions.map((x) => (
-              <tr key={x.holding_id} className={`border-b border-border ${x.closed ? 'opacity-60' : ''}`}>
+              <tr key={x.holding_id} className={`border-b border-border ${x.closed ? 'text-muted' : ''}`}>
                 <td className="p-1"><b>{x.symbol}</b> <span className="text-muted">{x.name}</span> {x.closed && <Badge tone="neutral">closed</Badge>}</td>
                 <td>{x.brokerage_name}</td>
                 <td className="num text-right">{x.quantity}</td>
@@ -149,7 +149,7 @@ function TradeDialog({ kind, position, onClose }: { kind: 'buy' | 'sell'; positi
         <Field label="Price per unit"><Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
         <Field label="Fee (optional)"><Input inputMode="decimal" placeholder="0.00" value={fee} onChange={(e) => setFee(e.target.value)} /></Field>
       </div>
-      {problem ? <p className="mt-2 text-xs text-muted">{problem}</p> : <p className="mt-2 text-sm" role="status">≈ {formatMoney({ currency: cur, minor: String(Math.round(Number(qty) * Number(price) * 10 ** (cur === 'JPY' ? 0 : 2))) })} before fees (the exact amount is calculated when you save).</p>}
+      {problem ? <p className="mt-2 text-xs text-muted">{problem}</p> : <p className="mt-2 text-sm" role="status">{`${formatMoney({ currency: cur, minor: String(mulDecimalToMinor(qty, price, exponentOf(cur)) ?? 0n) })} before fees (the exact amount is calculated when you save).`}</p>}
       <ErrorNote error={save.error} />
       <div className="mt-4 flex justify-end gap-2"><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!!problem || save.isPending} onClick={() => save.mutate()}>{kind === 'buy' ? 'Record buy' : 'Record sale'}</Button></div>
     </Dialog>
@@ -182,7 +182,7 @@ function TradesTab() {
         <table aria-label="Trades" className="w-full min-w-[48rem] text-sm">
           <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-1">Date</th><th>Trade</th><th className="text-right">Quantity</th><th className="text-right">Price</th><th className="text-right">Fee</th><th className="text-right">Gain after fees</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows.map((t) => (
-            <tr key={t.id} className={`border-b border-border ${t.voided ? 'opacity-60' : ''}`}>
+            <tr key={t.id} className={`border-b border-border ${t.voided ? 'text-muted' : ''}`}>
               <td className="p-1">{t.date}</td><td>{t.kind === 'buy' ? 'Buy' : 'Sell'} {t.symbol} <span className="text-muted">({t.brokerage_name})</span> {t.voided && <Badge tone="neutral">voided</Badge>}</td>
               <td className="num text-right">{t.quantity}</td><td className="num text-right">{t.price}</td><td className="num text-right">{formatMoney(t.fee)}</td>
               <td className="num text-right">{t.realized_gain ? formatMoney(t.realized_gain, { sign: true }) : ''}</td>

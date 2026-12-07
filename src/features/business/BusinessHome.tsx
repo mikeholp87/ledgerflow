@@ -110,7 +110,7 @@ function RatesDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }} title="Tax rates" description="Sales tax or VAT rates you can pick on invoice lines. Issued invoices keep the rate they were issued with.">
       <ul aria-label="Tax rates" className="mb-3 text-sm">{(rates.data ?? []).map((r) => (
-        <li key={r.id} className={`flex items-center gap-2 border-b border-border py-1 ${r.archived ? 'opacity-60' : ''}`}><span className="flex-1">{r.name} · {r.rate}%</span>{r.archived && <Badge tone="neutral">archived</Badge>}
+        <li key={r.id} className={`flex items-center gap-2 border-b border-border py-1 ${r.archived ? 'text-muted' : ''}`}><span className="flex-1">{r.name} · {r.rate}%</span>{r.archived && <Badge tone="neutral">archived</Badge>}
           <Button size="sm" variant="ghost" onClick={() => arch.mutate({ id: r.id, archived: !r.archived })}>{r.archived ? 'Restore' : 'Archive'}</Button></li>))}
         {(rates.data ?? []).length === 0 && <li className="text-muted">No tax rates yet.</li>}</ul>
       <div className="flex items-end gap-2">

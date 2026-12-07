@@ -573,6 +573,8 @@ pub struct InvoiceRow {
 }
 
 #[allow(clippy::type_complexity)]
+/// All matching invoices, newest first. Deliberately unlimited: the aging, overview and sales-tax
+/// reports are built on this, and a silent cap would drop the oldest (often overdue) invoices.
 pub fn list(conn: &Connection, f: &ListFilter, today: &str) -> Result<Vec<InvoiceRow>> {
     let today = check_date(today)?;
     let from = f.from.as_deref().map(check_date).transpose()?;
@@ -582,7 +584,7 @@ pub fn list(conn: &Connection, f: &ListFilter, today: &str) -> Result<Vec<Invoic
                 COALESCE((SELECT SUM(amount_minor) FROM invoice_payments p WHERE p.invoice_id = i.id AND p.voided = 0), 0)
          FROM invoices i JOIN clients c ON c.id = i.client_id
          WHERE (?1 IS NULL OR i.client_id = ?1) AND (?2 IS NULL OR i.issue_date >= ?2) AND (?3 IS NULL OR i.issue_date <= ?3)
-         ORDER BY i.issue_date DESC, i.id DESC LIMIT 1000",
+         ORDER BY i.issue_date DESC, i.id DESC",
     )?;
     let raw: Vec<(
         i64,
@@ -836,6 +838,15 @@ pub fn record_payment(
             "choose an open asset account in {} to receive the payment",
             h.cur
         ));
+    }
+    // An investment holding is carried at its lots; money paid straight into it would desync them.
+    let is_holding: i64 = conn.query_row(
+        "SELECT count(*) FROM holdings WHERE holding_account_id = ?1",
+        [p.account_id],
+        |r| r.get(0),
+    )?;
+    if is_holding > 0 {
+        return invalid("that account is an investment holding; choose your bank or cash account");
     }
     let client = get_client(conn, h.client_id)?;
     let ar = receivable_account(conn, h.cur)?;

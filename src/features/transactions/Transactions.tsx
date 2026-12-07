@@ -56,7 +56,7 @@ export function Transactions() {
 
   const columns = useMemo(() => [
     col.accessor('date', { header: 'Date', cell: (c) => <span className="num">{c.getValue()}</span> }),
-    col.accessor((r) => r.payee ?? KIND_LABEL[r.kind], { id: 'payee', header: 'Payee', cell: (c) => <span className={c.row.original.voided ? 'line-through opacity-60' : ''}>{c.getValue()}</span> }),
+    col.accessor((r) => r.payee ?? KIND_LABEL[r.kind], { id: 'payee', header: 'Payee', cell: (c) => <span className={c.row.original.voided ? 'line-through text-muted' : ''}>{c.getValue()}</span> }),
     col.accessor('counter', { header: 'Category / account' }),
     col.accessor('memo', { header: 'Memo', cell: (c) => <span className="text-muted">{c.getValue()}</span> }),
     col.accessor('tags', { header: 'Tags', cell: (c) => <span className="flex gap-1 overflow-hidden">{c.getValue().map((t) => <Badge key={t}>{t}</Badge>)}</span> }),

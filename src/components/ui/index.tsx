@@ -12,7 +12,7 @@ const buttonVariants = cva(
         primary: 'bg-accent text-accentfg hover:opacity-90',
         secondary: 'bg-panel2 text-fg border border-border hover:bg-border/50',
         ghost: 'text-fg hover:bg-panel2',
-        danger: 'bg-danger text-white hover:opacity-90',
+        danger: 'bg-danger text-dangerfg hover:opacity-90',
       },
       size: { sm: 'h-8 px-3', md: 'h-9 px-4', icon: 'h-8 w-8' },
     },
@@ -81,6 +81,20 @@ export function Dialog({ open, onOpenChange, title, description, children, wide 
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  )
+}
+
+/** In-app confirmation (the browser's confirm() is unreliable inside a desktop webview and can't be tested). */
+export function ConfirmDialog({ open, title, description, confirmLabel = 'Confirm', danger, busy, onConfirm, onCancel }: {
+  open: boolean; title: string; description: string; confirmLabel?: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onCancel: () => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onCancel() }} title={title} description={description}>
+      <div className="mt-2 flex justify-end gap-2">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant={danger ? 'danger' : 'primary'} disabled={busy} onClick={onConfirm}>{confirmLabel}</Button>
+      </div>
+    </Dialog>
   )
 }
 

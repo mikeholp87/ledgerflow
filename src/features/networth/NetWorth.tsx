@@ -134,7 +134,7 @@ function HistoryDialog({ a, onClose }: { a: AssetRow; onClose: () => void }) {
         <table aria-label="Valuations" className="w-full text-sm">
           <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-1">Date</th><th className="text-right">Value</th><th className="text-right">Change</th><th>Note</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{(list.data ?? []).map((v) => (
-            <tr key={v.id} className={`border-b border-border ${v.voided ? 'opacity-60' : ''}`}><td className="p-1">{v.date}</td><td className="num text-right">{formatMoney(v.value)}</td><td className="num text-right">{formatMoney(v.delta, { sign: true })}</td><td>{v.note}</td><td>{v.voided && <Badge tone="neutral">voided</Badge>}</td></tr>))}</tbody>
+            <tr key={v.id} className={`border-b border-border ${v.voided ? 'text-muted' : ''}`}><td className="p-1">{v.date}</td><td className="num text-right">{formatMoney(v.value)}</td><td className="num text-right">{formatMoney(v.delta, { sign: true })}</td><td>{v.note}</td><td>{v.voided && <Badge tone="neutral">voided</Badge>}</td></tr>))}</tbody>
         </table>
       )}
       {latest && (

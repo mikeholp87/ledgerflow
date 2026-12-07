@@ -38,6 +38,10 @@ Read `CLAUDE.md`, then `docs/PROJECT_STATUS.md`. Everything below is verified un
 - Sales tax and totals: tax is per rate group, half-even, computed from stored line nets (`invoicing::compute_totals`); never recompute totals from floats or per line.
 - Test-suite hygiene: e2e nav helpers use `exact: true`; when a page ships, remove it from the "not built" lists in `e2e/phase2.spec.ts` and `e2e/app.spec.ts`.
 
+- Entries owned by invoices, payments, trades and valuations are changed only through their own modules; public `journal::replace_entry`/`void_entry` refuse them (`entry_owner`). Add any new owner table to `entry_owner`.
+- Query cache: every successful mutation invalidates everything (`src/lib/queryClient.ts`). The e2e fake backend must throw like the real command (e.g. `loan_project` with no terms) or tests hide or invent crashes.
+- Never use `window.confirm`; use `ConfirmDialog`. Dim with `text-muted`, not `opacity-*` (axe contrast).
+
 ## Git
 Local commits on `main` (tracking `origin` = github.com/mikeholp87/ledgerflow). Phases 1-4 are pushed. The Phase 5 commits are **not pushed** — ask the user before pushing.
 

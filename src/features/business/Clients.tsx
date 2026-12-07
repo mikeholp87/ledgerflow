@@ -31,7 +31,7 @@ export function Clients() {
           <table aria-label="Clients" className="w-full min-w-[40rem] text-sm">
             <thead><tr className="border-b border-border text-left text-xs text-muted"><th className="p-2">Name</th><th>Email</th><th>Payment terms</th><th>Currency</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{rows.map((c) => (
-              <tr key={c.id} className={`border-b border-border ${c.archived ? 'opacity-60' : ''}`}>
+              <tr key={c.id} className={`border-b border-border ${c.archived ? 'text-muted' : ''}`}>
                 <td className="p-2 font-medium">{c.name} {c.archived && <Badge tone="neutral">archived</Badge>}</td>
                 <td>{c.email || '—'}</td><td>{c.terms_days === null ? 'Business default' : `${c.terms_days} days`}</td><td>{c.currency ?? 'Default'}</td>
                 <td className="p-2 text-right whitespace-nowrap">

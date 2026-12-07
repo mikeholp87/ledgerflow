@@ -287,7 +287,38 @@ pub(crate) fn save_revision(
 
 /// Replace an entry's contents. The previous state is preserved in
 /// `transaction_revisions`. Refused for reconciled, voided or reversal entries.
+/// Entries created and managed by another feature (an invoice, an invoice payment, an
+/// investment trade or an asset valuation) must be changed through that feature, otherwise the
+/// feature's own records (invoice balance, lots, valuations) would silently disagree with the
+/// ledger. Returns a description of the owner, or `None` for an ordinary entry.
+pub(crate) fn entry_owner(conn: &Connection, id: EntryId) -> Result<Option<String>> {
+    let sql: [(&str, &str); 4] = [
+        ("SELECT 'invoice ' || COALESCE(number, '') FROM invoices WHERE entry_id = ?1 LIMIT 1", "void the invoice from Invoices"),
+        ("SELECT 'a payment on invoice ' || COALESCE(i.number, '') FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.entry_id = ?1 LIMIT 1", "void the payment from the invoice"),
+        ("SELECT 'an investment trade' FROM investment_txns WHERE entry_id = ?1 LIMIT 1", "void the trade from Investments"),
+        ("SELECT 'an asset valuation' FROM account_valuations WHERE entry_id = ?1 LIMIT 1", "void the valuation from Net Worth and Assets"),
+    ];
+    for (q, how) in sql {
+        let owner: Option<String> = conn.query_row(q, [id], |r| r.get(0)).optional()?;
+        if let Some(o) = owner {
+            return Ok(Some(format!("{o}|{how}")));
+        }
+    }
+    Ok(None)
+}
+
+fn ensure_not_owned(conn: &Connection, id: EntryId, verb: &str) -> Result<()> {
+    if let Some(x) = entry_owner(conn, id)? {
+        let (owner, how) = x.split_once('|').unwrap_or((&x, "use that feature"));
+        return Err(LedgerError::Protected(format!(
+            "this transaction belongs to {owner}, so it cannot be {verb} here; {how} instead"
+        )));
+    }
+    Ok(())
+}
+
 pub fn replace_entry(conn: &mut Connection, id: EntryId, e: &NewEntry, reason: &str) -> Result<()> {
+    ensure_not_owned(conn, id, "edited")?;
     let tx = conn.transaction()?;
     replace_entry_tx(&tx, id, e, reason)?;
     tx.commit()?;
@@ -335,6 +366,7 @@ pub(crate) fn replace_entry_tx(
 
 /// Void by posting an exactly-opposite reversal entry (history is never deleted).
 pub fn void_entry(conn: &mut Connection, id: EntryId, reason: &str) -> Result<EntryId> {
+    ensure_not_owned(conn, id, "voided")?;
     let tx = conn.transaction()?;
     let rev = void_entry_tx(&tx, id, reason)?;
     tx.commit()?;
@@ -363,6 +395,12 @@ pub(crate) fn void_entry_tx(tx: &Transaction, id: EntryId, reason: &str) -> Resu
         "INSERT INTO postings (entry_id, account_id, amount_minor, currency, memo, status, position)
          SELECT ?1, account_id, -amount_minor, currency, memo, 'pending', position FROM postings WHERE entry_id = ?2",
         (rev_id, id),
+    )?;
+    // A voided entry no longer represents its statement line: free it so the line can be imported again.
+    tx.execute(
+        // `AND active = 1` lets SQLite use the partial index; without it every void scans the whole table.
+        "UPDATE import_links SET active = 0 WHERE entry_id = ?1 AND active = 1",
+        [id],
     )?;
     tx.execute(
         "UPDATE journal_entries SET voided_by_entry_id = ?2, revision = revision + 1, updated_at = ?3 WHERE id = ?1",

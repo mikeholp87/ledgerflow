@@ -41,3 +41,7 @@ float_arithmetic = "deny"
 unwrap_used = "warn"
 expect_used = "warn"
 indexing_slicing = "warn"
+
+[profile.release]
+# A financial app must fail loudly, never wrap silently: turn integer overflow into a panic in release too.
+overflow-checks = true

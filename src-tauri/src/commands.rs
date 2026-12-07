@@ -1352,7 +1352,15 @@ fn read_statement(path: &str) -> Res<(String, Vec<u8>)> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    Ok((name, std::fs::read(&p)?))
+    // Re-check after reading: the file may have grown since `metadata` (the cap must hold for what we parse).
+    let bytes = std::fs::read(&p)?;
+    if bytes.len() > importers::MAX_FILE_BYTES {
+        return Err(CmdError::invalid(format!(
+            "file is larger than {} MiB",
+            importers::MAX_FILE_BYTES / 1024 / 1024
+        )));
+    }
+    Ok((name, bytes))
 }
 
 #[derive(Serialize)]

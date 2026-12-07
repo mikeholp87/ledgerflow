@@ -5,7 +5,7 @@ import { api } from '@/lib/ipc'
 import { formatMoney, parseAmount } from '@/lib/money'
 import { today } from '@/lib/dates'
 import type { Account, Amortization, DebtRow, DebtStrategy, LoanTerms, PlanResult, QuoteRequest } from '@/lib/types'
-import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, Select, Spinner } from '@/components/ui'
+import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorNote, Field, Input, Select, Spinner } from '@/components/ui'
 import { useSession } from '@/stores/session'
 
 const RATE_RE = /^\d{1,3}(\.\d{1,4})?$/
@@ -70,6 +70,7 @@ function Loans() {
   const [accountId, setAccountId] = useState<number | null>(null)
   const [extra, setExtra] = useState('')
   const [editing, setEditing] = useState(false)
+  const [removing, setRemoving] = useState(false)
   useEffect(() => { if (accountId === null && liabilities.length) setAccountId(liabilities[0]?.id ?? null) }, [liabilities, accountId])
   const account = liabilities.find((a) => a.id === accountId) ?? null
   const cur = account?.currency ?? 'USD'
@@ -100,7 +101,7 @@ function Loans() {
             <Field label="Loan account"><Select value={accountId ?? ''} onChange={(e) => { setAccountId(Number(e.target.value)); setExtra('') }}>{liabilities.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></Field>
             {terms.data && <>
               <Button onClick={() => setEditing(true)}><Pencil size={14} /> Edit terms</Button>
-              <Button variant="ghost" onClick={() => { if (window.confirm('Remove the saved terms for this loan? Your transactions are not affected.')) del.mutate() }}><Trash2 size={14} /> Remove terms</Button>
+              <Button variant="ghost" onClick={() => setRemoving(true)}><Trash2 size={14} /> Remove terms</Button>
             </>}
           </div>
           {terms.isLoading ? <div className="mt-3"><Spinner /></div> : !terms.data ? (
@@ -142,6 +143,7 @@ function Loans() {
       <ErrorNote error={proj.error} />
       {editing && accountId !== null && <TermsDialog account={account as Account} existing={terms.data ?? null} onClose={() => setEditing(false)}
         onSaved={() => { setEditing(false); void qc.invalidateQueries({ queryKey: ['loan-terms'] }); void qc.invalidateQueries({ queryKey: ['loan-proj'] }); void qc.invalidateQueries({ queryKey: ['debts'] }) }} />}
+      <ConfirmDialog open={removing} danger busy={del.isPending} title="Remove these loan terms?" description="Your transactions are not affected; only the saved rate, term and payment are removed." confirmLabel="Remove terms" onCancel={() => setRemoving(false)} onConfirm={() => del.mutate(undefined, { onSuccess: () => setRemoving(false) })} />
       <Calculator_ />
     </div>
   )

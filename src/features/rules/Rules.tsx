@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '@/lib/ipc'
 import { parseAmount } from '@/lib/money'
 import type { Account, Rule, RuleActions, RuleApplied, RuleCondition, RuleField, RuleInput, RuleOp } from '@/lib/types'
-import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, Select, Spinner } from '@/components/ui'
+import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorNote, Field, Input, Select, Spinner } from '@/components/ui'
 import { useSession } from '@/stores/session'
 
 const FIELD_LABEL: Record<RuleField, string> = { payee: 'Payee', memo: 'Memo', amount: 'Amount (absolute)', direction: 'Direction', account: 'Account' }
@@ -27,6 +27,7 @@ export function Rules() {
   const overview = useQuery({ queryKey: ['accounts', false], queryFn: () => api.accountsOverview(false) })
   const accounts = (overview.data?.accounts ?? []).filter((a) => (a.kind === 'asset' || a.kind === 'liability') && !a.is_archived)
   const [editing, setEditing] = useState<{ id: number | null; input: RuleInput } | null>(null)
+  const [deleting, setDeleting] = useState<Rule | null>(null)
   const refresh = () => void qc.invalidateQueries({ queryKey: ['rules'] })
   const del = useMutation({ mutationFn: (id: number) => api.ruleDelete(id), onSuccess: refresh, onError: (e: Error) => toast('error', e.message) })
   const toggle = useMutation({ mutationFn: (r: Rule) => api.ruleUpdate(r.id, { ...r, enabled: !r.enabled }), onSuccess: refresh, onError: (e: Error) => toast('error', e.message) })
@@ -55,11 +56,12 @@ export function Rules() {
                 <td className="py-2"><button type="button" aria-label={`${r.enabled ? 'Disable' : 'Enable'} rule ${r.name}`} onClick={() => toggle.mutate(r)}><Badge tone={r.enabled ? 'good' : 'neutral'}>{r.enabled ? 'On' : 'Off'}</Badge></button></td>
                 <td className="p-2 text-right whitespace-nowrap">
                   <Button size="icon" variant="ghost" aria-label={`Edit rule ${r.name}`} onClick={() => setEditing({ id: r.id, input: { name: r.name, priority: r.priority, enabled: r.enabled, conditions: r.conditions, actions: r.actions } })}><Pencil size={14} /></Button>
-                  <Button size="icon" variant="ghost" aria-label={`Delete rule ${r.name}`} onClick={() => { if (window.confirm(`Delete rule “${r.name}”? Transactions it already categorised keep their categories.`)) del.mutate(r.id) }}><Trash2 size={14} /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Delete rule ${r.name}`} onClick={() => setDeleting(r)}><Trash2 size={14} /></Button>
                 </td></tr>) })}</tbody>
           </table>
         </Card>
       )}
+      <ConfirmDialog open={deleting !== null} danger busy={del.isPending} title={`Delete rule “${deleting?.name ?? ''}”?`} description="Transactions it already categorised keep their categories." confirmLabel="Delete rule" onCancel={() => setDeleting(null)} onConfirm={() => { if (deleting) del.mutate(deleting.id, { onSuccess: () => setDeleting(null) }) }} />
       <TestPanel accounts={accounts} />
       {editing && <RuleDialog key={editing.id ?? 'new'} initial={editing} cats={cats.data ?? []} accounts={accounts} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh() }} />}
     </div>

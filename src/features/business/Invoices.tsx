@@ -5,7 +5,7 @@ import { api } from '@/lib/ipc'
 import { exponentOf, formatMoney, minorToDecimal, parseAmount } from '@/lib/money'
 import { isValidIsoDate, today } from '@/lib/dates'
 import type { DraftInput, InvoiceDetail, InvoiceLineInput, InvoiceRow, InvoiceStatus, Money } from '@/lib/types'
-import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, Select, Spinner, Textarea } from '@/components/ui'
+import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorNote, Field, Input, Select, Spinner, Textarea } from '@/components/ui'
 import { useSession } from '@/stores/session'
 
 const STATUS_TONE: Record<InvoiceStatus, 'neutral' | 'info' | 'warn' | 'good' | 'bad'> = { draft: 'neutral', unpaid: 'info', partial: 'warn', paid: 'good', void: 'bad' }
@@ -174,6 +174,7 @@ function DetailDialog({ id, onClose, onEdit }: { id: number; onClose: () => void
   const [paying, setPaying] = useState(false)
   const [voiding, setVoiding] = useState(false)
   const [reason, setReason] = useState('')
+  const [confirmDel, setConfirmDel] = useState(false)
   const [voidPay, setVoidPay] = useState<number | null>(null)
   const [payReason, setPayReason] = useState('')
   const d = q.data
@@ -197,15 +198,16 @@ function DetailDialog({ id, onClose, onEdit }: { id: number; onClose: () => void
           {d.payments.length > 0 && (
             <div><h3 className="mb-1 text-sm font-medium">Payments</h3>
               <table aria-label="Payments" className="w-full text-sm"><thead><tr className="text-left text-xs text-muted"><th className="py-1">Date</th><th className="text-right">Amount</th><th className="text-right">Fee</th><th>Received in</th><th><span className="sr-only">Actions</span></th></tr></thead>
-                <tbody>{d.payments.map((p) => <tr key={p.id} className={`border-t border-border ${p.voided ? 'opacity-60' : ''}`}><td className="py-1">{p.date}</td><td className="num text-right">{formatMoney(p.amount)}</td><td className="num text-right">{p.fee.minor === '0' ? '' : formatMoney(p.fee)}</td><td>{p.account_name} {p.voided && <Badge tone="neutral">voided</Badge>}</td><td className="text-right">{!p.voided && <Button size="sm" variant="ghost" onClick={() => setVoidPay(p.id)}>Void</Button>}</td></tr>)}</tbody></table>
+                <tbody>{d.payments.map((p) => <tr key={p.id} className={`border-t border-border ${p.voided ? 'text-muted' : ''}`}><td className="py-1">{p.date}</td><td className="num text-right">{formatMoney(p.amount)}</td><td className="num text-right">{p.fee.minor === '0' ? '' : formatMoney(p.fee)}</td><td>{p.account_name} {p.voided && <Badge tone="neutral">voided</Badge>}</td><td className="text-right">{!p.voided && <Button size="sm" variant="ghost" onClick={() => setVoidPay(p.id)}>Void</Button>}</td></tr>)}</tbody></table>
               {voidPay !== null && <div className="mt-2 flex items-end gap-2"><Field label="Reason for voiding this payment" className="flex-1"><Input value={payReason} onChange={(e) => setPayReason(e.target.value)} /></Field><Button variant="danger" disabled={!payReason.trim() || voidPayment.isPending} onClick={() => voidPayment.mutate()}>Void payment</Button><Button onClick={() => setVoidPay(null)}>Cancel</Button></div>}
             </div>)}
           {voiding && <div className="flex items-end gap-2"><Field label="Reason for voiding this invoice" className="flex-1"><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field><Button variant="danger" disabled={!reason.trim() || voidInv.isPending} onClick={() => voidInv.mutate()}>Void invoice</Button><Button onClick={() => setVoiding(false)}>Cancel</Button></div>}
           <div className="flex flex-wrap justify-end gap-2">
-            {d.status === 'draft' && <><Button variant="ghost" onClick={() => { if (window.confirm('Delete this draft? Drafts are not in your books, so nothing else changes.')) del.mutate() }}>Delete draft</Button><Button onClick={onEdit}>Edit draft</Button><Button variant="primary" disabled={issue.isPending} onClick={() => issue.mutate()}>Issue invoice</Button></>}
+            {d.status === 'draft' && <><Button variant="ghost" onClick={() => setConfirmDel(true)}>Delete draft</Button><Button onClick={onEdit}>Edit draft</Button><Button variant="primary" disabled={issue.isPending} onClick={() => issue.mutate()}>Issue invoice</Button></>}
             {(d.status === 'unpaid' || d.status === 'partial') && <><Button onClick={() => setVoiding(true)}>Void invoice…</Button><Button variant="primary" onClick={() => setPaying(true)}>Record payment</Button></>}
             {d.status !== 'draft' && <Button disabled={exp.isPending} onClick={() => exp.mutate()}>Save printable copy…</Button>}
           </div>
+          <ConfirmDialog open={confirmDel} danger busy={del.isPending} title="Delete this draft?" description="Drafts are not in your books, so nothing else changes." confirmLabel="Delete draft" onCancel={() => setConfirmDel(false)} onConfirm={() => del.mutate()} />
           {paying && <PaymentDialog d={d} onClose={() => setPaying(false)} onDone={() => { setPaying(false); done('Payment recorded') }} />}
         </div>
       )}

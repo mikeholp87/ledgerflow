@@ -44,7 +44,7 @@ export function Accounts() {
           <h2 className="mb-2 text-sm font-medium text-muted">{title}</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((a) => (
-              <Card key={a.id} className={`p-4 ${a.is_archived ? 'opacity-60' : ''}`}>
+              <Card key={a.id} className={`p-4 ${a.is_archived ? 'text-muted' : ''}`}>
                 <div className="flex items-start justify-between gap-2">
                   <button type="button" className="text-left" onClick={() => go('transactions', { accountId: a.id })}>
                     <div className="font-medium hover:underline">{a.name}</div>

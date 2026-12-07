@@ -137,7 +137,7 @@ export function installFakeBackend() {
     loan_terms_get: () => loanTerms,
     loan_terms_set: (a: Record<string, any>) => { loanTerms = a.terms; return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
     loan_terms_delete: () => { loanTerms = null; return null },
-    loan_project: (a: Record<string, any>) => ({ terms: loanTerms, owed: m(300000), regular_payment: m(9000), next_payment_date: '2027-01-01', baseline: amort(36), with_extra: a.extra ? amort(30) : null, interest_saved: a.extra ? m(2500) : null, months_saved: a.extra ? 6 : null }), // eslint-disable-line @typescript-eslint/no-explicit-any
+    loan_project: (a: Record<string, any>) => { if (!loanTerms) throw { code: 'not_found', message: 'this account has no loan terms yet' }; return { terms: loanTerms, owed: m(300000), regular_payment: m(9000), next_payment_date: '2027-01-01', baseline: amort(36), with_extra: a.extra ? amort(30) : null, interest_saved: a.extra ? m(2500) : null, months_saved: a.extra ? 6 : null } }, // eslint-disable-line @typescript-eslint/no-explicit-any
     loan_next_payment: () => ({ payment: m(9000), interest: m(1375), principal: m(7625) }),
     loan_quote: () => amort(360),
     debt_plan: () => {

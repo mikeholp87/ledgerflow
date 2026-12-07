@@ -17,6 +17,7 @@
   --warn: #b45309;
   --warn-soft: #fef3c7;
   --danger: #b91c1c;
+  --danger-fg: #ffffff;
   --danger-soft: #fee2e2;
   --row-h: 40px;
   --font-scale: 1;
@@ -35,6 +36,7 @@
   --warn: #fbbf24;
   --warn-soft: #422006;
   --danger: #f87171;
+  --danger-fg: #2a0606;
   --danger-soft: #450a0a;
 }
 html[data-density='compact'] { --row-h: 30px; }
@@ -53,6 +55,7 @@ html[data-density='compact'] { --row-h: 30px; }
   --color-warn: var(--warn);
   --color-warnsoft: var(--warn-soft);
   --color-danger: var(--danger);
+  --color-dangerfg: var(--danger-fg);
   --color-dangersoft: var(--danger-soft);
   --font-sans: ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans', 'Inter', Roboto, sans-serif;
 }
