@@ -6,8 +6,9 @@ use crate::state::AppState;
 use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
 use ledger::{
-    accounts, balances, budget, forecast, goals, import, investments, journal, loans, rates,
-    reconcile, recurring, register, reports, retirement, rules, tx, valuation, xlsx,
+    accountant, accounts, balances, budget, business, business_reports, forecast, goals, import,
+    investments, invoicing, journal, loans, rates, reconcile, recurring, register, reports,
+    retirement, rules, tx, valuation, xlsx,
 };
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
@@ -133,6 +134,9 @@ pub enum FileKind {
     SaveReportHtml,
     SaveReportXlsx,
     OpenStatement,
+    SaveInvoiceHtml,
+    SaveAccountantXlsx,
+    SaveLedgerCsv,
 }
 
 /// File dialogs are opened from Rust so the webview never needs fs permissions.
@@ -171,6 +175,18 @@ pub async fn choose_file<R: Runtime>(app: AppHandle<R>, kind: FileKind) -> Res<O
             FileKind::OpenStatement => d
                 .add_filter("Bank statements", &STATEMENT_EXTS)
                 .blocking_pick_file(),
+            FileKind::SaveInvoiceHtml => d
+                .set_file_name("invoice.html")
+                .add_filter("HTML", &["html"])
+                .blocking_save_file(),
+            FileKind::SaveAccountantXlsx => d
+                .set_file_name("accountant-export.xlsx")
+                .add_filter("Excel workbook", &["xlsx"])
+                .blocking_save_file(),
+            FileKind::SaveLedgerCsv => d
+                .set_file_name("general-ledger.csv")
+                .add_filter("CSV", &["csv"])
+                .blocking_save_file(),
         };
         Ok(picked
             .and_then(|p| p.into_path().ok())
@@ -1943,6 +1959,312 @@ pub async fn retirement_save(
 #[tauri::command]
 pub async fn retirement_delete(state: S<'_>, id: i64) -> Res<()> {
     run(&state, move |v| Ok(retirement::delete(v.conn(), id)?)).await
+}
+
+// ---------------------------------------------------------------- business
+
+#[tauri::command]
+pub async fn business_profile_get(state: S<'_>) -> Res<business::BusinessProfile> {
+    run(&state, |v| Ok(business::get_profile(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn business_profile_set(state: S<'_>, profile: business::BusinessProfile) -> Res<()> {
+    run(&state, move |v| {
+        Ok(business::set_profile(v.conn(), &profile)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn clients_list(state: S<'_>, include_archived: bool) -> Res<Vec<business::Client>> {
+    run(&state, move |v| {
+        Ok(business::list_clients(v.conn(), include_archived)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn client_create(state: S<'_>, input: business::ClientInput) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(business::create_client(v.conn(), &input)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn client_update(state: S<'_>, id: i64, input: business::ClientInput) -> Res<()> {
+    run(&state, move |v| {
+        Ok(business::update_client(v.conn(), id, &input)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn client_archive(state: S<'_>, id: i64, archived: bool) -> Res<()> {
+    run(&state, move |v| {
+        Ok(business::set_client_archived(v.conn(), id, archived)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn tax_rates_list(state: S<'_>, include_archived: bool) -> Res<Vec<business::TaxRate>> {
+    run(&state, move |v| {
+        Ok(business::list_tax_rates(v.conn(), include_archived)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn tax_rate_create(state: S<'_>, name: String, rate: String) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(business::create_tax_rate(v.conn(), &name, &rate)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn tax_rate_archive(state: S<'_>, id: i64, archived: bool) -> Res<()> {
+    run(&state, move |v| {
+        Ok(business::set_tax_rate_archived(v.conn(), id, archived)?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn invoices_list(
+    state: S<'_>,
+    filter: invoicing::ListFilter,
+    today: String,
+) -> Res<Vec<invoicing::InvoiceRow>> {
+    run(&state, move |v| {
+        Ok(invoicing::list(v.conn(), &filter, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invoice_get(state: S<'_>, id: i64, today: String) -> Res<invoicing::InvoiceDetail> {
+    run(&state, move |v| Ok(invoicing::get(v.conn(), id, &today)?)).await
+}
+#[tauri::command]
+pub async fn invoice_preview_totals(
+    state: S<'_>,
+    currency: String,
+    lines: Vec<invoicing::LineInput>,
+) -> Res<invoicing::Totals> {
+    let cur = self::currency(&currency)?;
+    run(&state, move |_| Ok(invoicing::compute_totals(cur, &lines)?)).await
+}
+#[tauri::command]
+pub async fn invoice_draft_create(state: S<'_>, input: invoicing::DraftInput) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(invoicing::create_draft(v.conn_mut(), &input)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invoice_draft_update(state: S<'_>, id: i64, input: invoicing::DraftInput) -> Res<()> {
+    run(&state, move |v| {
+        Ok(invoicing::update_draft(v.conn_mut(), id, &input)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invoice_draft_delete(state: S<'_>, id: i64) -> Res<()> {
+    run(&state, move |v| {
+        Ok(invoicing::delete_draft(v.conn_mut(), id)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invoice_issue(state: S<'_>, id: i64, today: String) -> Res<invoicing::InvoiceDetail> {
+    run(&state, move |v| {
+        Ok(invoicing::issue(v.conn_mut(), id, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invoice_payment(
+    state: S<'_>,
+    input: invoicing::PaymentInput,
+    today: String,
+) -> Res<invoicing::InvoiceDetail> {
+    run(&state, move |v| {
+        Ok(invoicing::record_payment(v.conn_mut(), &input, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invoice_payment_void(
+    state: S<'_>,
+    payment_id: i64,
+    reason: String,
+    today: String,
+) -> Res<invoicing::InvoiceDetail> {
+    run(&state, move |v| {
+        Ok(invoicing::void_payment(
+            v.conn_mut(),
+            payment_id,
+            &reason,
+            &today,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn invoice_void(
+    state: S<'_>,
+    id: i64,
+    reason: String,
+    today: String,
+) -> Res<invoicing::InvoiceDetail> {
+    run(&state, move |v| {
+        Ok(invoicing::void_invoice(v.conn_mut(), id, &reason, &today)?)
+    })
+    .await
+}
+
+/// Writes a self-contained printable invoice to a file the user picks (dialog opened from Rust).
+#[tauri::command]
+pub async fn invoice_export_html<R: Runtime>(
+    app: AppHandle<R>,
+    state: S<'_>,
+    id: i64,
+    today: String,
+) -> Res<Option<String>> {
+    let html = run(&state, move |v| Ok(invoicing::html(v.conn(), id, &today)?)).await?;
+    let Some(path) = choose_file(app, FileKind::SaveInvoiceHtml).await? else {
+        return Ok(None);
+    };
+    let mut path = PathBuf::from(path);
+    if path.extension().and_then(|e| e.to_str()) != Some("html") {
+        path.set_extension("html");
+    }
+    std::fs::write(&path, html)?;
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
+pub async fn business_pnl(state: S<'_>, from: String, to: String) -> Res<business_reports::Pnl> {
+    run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(business_reports::profit_and_loss(
+            v.conn(),
+            cur,
+            &from,
+            &to,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn business_aging(state: S<'_>, today: String) -> Res<business_reports::Aging> {
+    run(&state, move |v| {
+        Ok(business_reports::receivables_aging(v.conn(), &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn business_sales_tax(
+    state: S<'_>,
+    from: String,
+    to: String,
+    today: String,
+) -> Res<business_reports::SalesTaxSummary> {
+    run(&state, move |v| {
+        Ok(business_reports::sales_tax_summary(
+            v.conn(),
+            &from,
+            &to,
+            &today,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn business_tax_summary(
+    state: S<'_>,
+    from: String,
+    to: String,
+) -> Res<business_reports::TaxSummary> {
+    run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(business_reports::tax_summary(v.conn(), cur, &from, &to)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn business_tax_labels(state: S<'_>) -> Res<Vec<business_reports::TaxLabelRow>> {
+    run(&state, |v| Ok(business_reports::list_tax_labels(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn business_tax_label_set(
+    state: S<'_>,
+    category_id: AccountId,
+    label: Option<String>,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(business_reports::set_tax_label(
+            v.conn(),
+            category_id,
+            label.as_deref(),
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn business_overview(state: S<'_>, today: String) -> Res<business_reports::Overview> {
+    run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(business_reports::overview(v.conn(), cur, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn business_fiscal_year(state: S<'_>, date: String) -> Res<business_reports::FiscalYear> {
+    run(&state, move |v| {
+        Ok(business_reports::fiscal_year(v.conn(), &date)?)
+    })
+    .await
+}
+
+/// Accountant workbook (multi-sheet XLSX) for a period; the save dialog is opened from Rust.
+#[tauri::command]
+pub async fn accountant_export_xlsx<R: Runtime>(
+    app: AppHandle<R>,
+    state: S<'_>,
+    from: String,
+    to: String,
+    today: String,
+) -> Res<Option<String>> {
+    let bytes = run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(accountant::workbook(v.conn(), cur, &from, &to, &today)?)
+    })
+    .await?;
+    let Some(path) = choose_file(app, FileKind::SaveAccountantXlsx).await? else {
+        return Ok(None);
+    };
+    let mut path = PathBuf::from(path);
+    if path.extension().and_then(|e| e.to_str()) != Some("xlsx") {
+        path.set_extension("xlsx");
+    }
+    std::fs::write(&path, bytes)?;
+    Ok(Some(path.display().to_string()))
+}
+#[tauri::command]
+pub async fn accountant_export_csv<R: Runtime>(
+    app: AppHandle<R>,
+    state: S<'_>,
+    from: String,
+    to: String,
+) -> Res<Option<String>> {
+    let csv = run(&state, move |v| {
+        Ok(accountant::general_ledger_csv(v.conn(), &from, &to)?)
+    })
+    .await?;
+    let Some(path) = choose_file(app, FileKind::SaveLedgerCsv).await? else {
+        return Ok(None);
+    };
+    let mut path = PathBuf::from(path);
+    if path.extension().and_then(|e| e.to_str()) != Some("csv") {
+        path.set_extension("csv");
+    }
+    std::fs::write(&path, csv)?;
+    Ok(Some(path.display().to_string()))
 }
 
 // ----------------------------------------------------------------- backups

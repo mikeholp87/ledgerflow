@@ -353,8 +353,9 @@ pub(crate) fn void_entry_tx(tx: &Transaction, id: EntryId, reason: &str) -> Resu
     save_revision(tx, id, st.revision, &format!("void: {reason}"))?;
     let now = now_rfc3339();
     tx.execute(
-        "INSERT INTO journal_entries (uuid, entry_date, kind, payee_id, memo, reverses_entry_id, created_at, updated_at)
-         VALUES (?1, ?2, 'reversal', ?3, ?4, ?5, ?6, ?6)",
+        // The reversal keeps the original's classification so business-only reports net out voids.
+        "INSERT INTO journal_entries (uuid, entry_date, kind, payee_id, memo, reverses_entry_id, classification, created_at, updated_at)
+         VALUES (?1, ?2, 'reversal', ?3, ?4, ?5, (SELECT classification FROM journal_entries WHERE id = ?5), ?6, ?6)",
         params![new_uuid(), date, payee_id, format!("Reversal of #{id}: {reason}"), id, now],
     )?;
     let rev_id = tx.last_insert_rowid();

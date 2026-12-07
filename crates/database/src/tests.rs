@@ -173,7 +173,7 @@ fn backup_restore_roundtrip_and_tamper_detection() {
         .unwrap();
     let bk = d.path().join("backups").join("b1.lfbackup");
     let info = v.create_backup(&bk).unwrap();
-    assert_eq!(info.manifest.schema_version, 7);
+    assert_eq!(info.manifest.schema_version, 9);
     assert!(
         matches!(v.create_backup(&bk), Err(DbError::AlreadyExists(_))),
         "never overwrite a backup"
@@ -227,12 +227,12 @@ fn backup_restore_roundtrip_and_tamper_detection() {
 }
 
 const M2_OK: Migration = Migration {
-    version: 8,
+    version: 10,
     name: "add_col",
     sql: "ALTER TABLE tags ADD COLUMN note TEXT NOT NULL DEFAULT '';",
 };
 const M2_BAD: Migration = Migration {
-    version: 8,
+    version: 10,
     name: "bad",
     sql: "ALTER TABLE tags ADD COLUMN ok TEXT; ALTER TABLE nonexistent ADD COLUMN x TEXT;",
 };
@@ -261,7 +261,7 @@ fn migration_makes_backup_first_then_applies() {
         .execute("INSERT INTO tags (name, note) VALUES ('a','n')", [])
         .unwrap();
     let mut b = p.as_os_str().to_owned();
-    b.push(".pre-migration-v7.lfbackup");
+    b.push(".pre-migration-v9.lfbackup");
     assert!(PathBuf::from(b).exists(), "pre-migration backup must exist");
 }
 
@@ -275,7 +275,7 @@ fn failed_migration_leaves_db_untouched() {
     let v = Vault::open(&p, &pw("correct horse battery")).unwrap();
     // partial ALTER rolled back; DB still at v1 and usable
     assert!(v.conn().prepare("SELECT ok FROM tags").is_err());
-    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 7);
+    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 9);
 }
 
 #[test]
@@ -283,12 +283,12 @@ fn newer_schema_and_tampered_migration_refused() {
     let d = tempfile::tempdir().unwrap();
     let (p, v) = new_vault(&d);
     drop(v);
-    // DB at v8 opened by an "old app" that only knows v7
+    // DB at v10 opened by an "old app" that only knows v9
     let list2 = with_m1(M2_OK);
     drop(Vault::open_with(&p, &pw("correct horse battery"), &list2).unwrap());
     assert!(matches!(
         Vault::open(&p, &pw("correct horse battery")),
-        Err(DbError::NewerSchema { db: 8, app: 7 })
+        Err(DbError::NewerSchema { db: 10, app: 9 })
     ));
     // tampered v1 text
     let tampered = vec![
@@ -329,6 +329,16 @@ fn newer_schema_and_tampered_migration_refused() {
         },
         Migration {
             version: 8,
+            name: "business",
+            sql: crate::migrate::MIGRATIONS[7].sql,
+        },
+        Migration {
+            version: 9,
+            name: "tax_labels",
+            sql: crate::migrate::MIGRATIONS[8].sql,
+        },
+        Migration {
+            version: 10,
             name: "add_col",
             sql: M2_OK.sql,
         },
@@ -396,7 +406,7 @@ fn v1_vault_upgrades_to_current_schema_keeping_data_and_a_backup() {
         assert_eq!(crate::migrate::current_version(&conn).unwrap(), 1);
     }
     let v = Vault::open(&p, &pw("correct horse battery")).unwrap();
-    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 7);
+    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 9);
     let t: String = v
         .conn()
         .query_row("SELECT name FROM tags", [], |r| r.get(0))
@@ -426,6 +436,12 @@ fn v1_vault_upgrades_to_current_schema_keeping_data_and_a_backup() {
         "investment_lots",
         "lot_disposals",
         "retirement_scenarios",
+        "clients",
+        "tax_rates",
+        "invoices",
+        "invoice_lines",
+        "invoice_payments",
+        "category_tax_labels",
     ] {
         let n: i64 = v
             .conn()
@@ -433,6 +449,14 @@ fn v1_vault_upgrades_to_current_schema_keeping_data_and_a_backup() {
             .unwrap();
         assert_eq!(n, 0, "{table}");
     }
+    let profile_rows: i64 = v
+        .conn()
+        .query_row("SELECT count(*) FROM business_profile", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(
+        profile_rows, 1,
+        "the business profile starts with its single default row"
+    );
     v.integrity_check().unwrap();
     // the safety backup written before migrating is a valid v1 snapshot
     let mut b = p.as_os_str().to_owned();

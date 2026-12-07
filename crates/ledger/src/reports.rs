@@ -826,7 +826,7 @@ pub fn drilldown(conn: &Connection, req: &ReportRequest, drill: &Drill) -> Resul
 
 // ------------------------------------------------------------------ exports
 
-fn csv_text(s: &str) -> String {
+pub(crate) fn csv_text(s: &str) -> String {
     // Neutralise spreadsheet formula injection: a leading = + - @ tab or CR makes Excel/Calc evaluate the cell.
     let safe = if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         format!("'{s}")

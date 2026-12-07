@@ -902,3 +902,194 @@ fn phase4_retirement_commands_round_trip_with_the_typescript_argument_names() {
     );
     assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
 }
+
+#[test]
+fn phase5_business_commands_round_trip_with_the_typescript_argument_names() {
+    let h = harness();
+    let u = h.ok("demo_open", json!({}));
+    let cur = u["workspace"]["reporting_currency"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let t = today();
+    let m = |minor: i64| json!({"currency": cur, "minor": minor.to_string()});
+    let n = |v: &Value| v["minor"].as_str().unwrap().parse::<i64>().unwrap();
+
+    // profile
+    let mut p = h.ok("business_profile_get", json!({}));
+    assert_eq!(p["invoice_prefix"], "INV-");
+    p["legal_name"] = json!("Test Studio");
+    p["invoice_prefix"] = json!("T-");
+    h.ok("business_profile_set", json!({"profile": p}));
+    p["invoice_prefix"] = json!("bad prefix");
+    assert_eq!(
+        h.call("business_profile_set", json!({"profile": p}))
+            .unwrap_err()["code"],
+        "validation"
+    );
+
+    // clients and tax rates
+    let client = h
+        .ok("client_create", json!({"input": {"name": "IPC Client", "email": "a@b.co", "phone": "", "address": "1 Road", "tax_id": "", "currency": null, "terms_days": 14, "notes": ""}}))
+        .as_i64()
+        .unwrap();
+    assert_eq!(h.call("client_create", json!({"input": {"name": "ipc client", "email": "", "phone": "", "address": "", "tax_id": "", "currency": null, "terms_days": null, "notes": ""}})).unwrap_err()["code"], "validation");
+    assert_eq!(
+        h.ok("clients_list", json!({"includeArchived": false}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    h.ok("tax_rate_create", json!({"name": "VAT", "rate": "7"}));
+    assert_eq!(
+        h.call("tax_rate_create", json!({"name": "X", "rate": "1e1"}))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    assert_eq!(
+        h.ok("tax_rates_list", json!({"includeArchived": false}))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    // draft -> totals -> issue -> pay -> void payment
+    let cats = h.ok("categories_list", json!({"includeArchived": false}));
+    let consulting = cats
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "Consulting")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let lines = json!([{"description": "Work", "quantity": "10", "unit_price": m(15_000), "tax_rate": "7", "tax_name": "VAT", "category_id": consulting}]);
+    let totals = h.ok(
+        "invoice_preview_totals",
+        json!({"currency": cur, "lines": lines}),
+    );
+    assert_eq!(n(&totals["total"]), 160_500);
+    assert_eq!(n(&totals["tax"]), 10_500);
+    assert_eq!(
+        h.call(
+            "invoice_preview_totals",
+            json!({"currency": cur, "lines": []})
+        )
+        .unwrap_err()["code"],
+        "validation"
+    );
+    let input = json!({"client_id": client, "currency": cur, "issue_date": t, "due_date": null, "notes": "", "lines": lines});
+    let id = h
+        .ok("invoice_draft_create", json!({"input": input}))
+        .as_i64()
+        .unwrap();
+    h.ok("invoice_draft_update", json!({"id": id, "input": input}));
+    assert_eq!(
+        h.ok(
+            "invoices_list",
+            json!({"filter": {"status": "draft"}, "today": t})
+        )
+        .as_array()
+        .unwrap()
+        .len(),
+        1
+    );
+    let inv = h.ok("invoice_issue", json!({"id": id, "today": t}));
+    assert_eq!(inv["number"], "T-0001");
+    assert_eq!(
+        h.call("invoice_issue", json!({"id": id, "today": t}))
+            .unwrap_err()["code"],
+        "protected"
+    );
+    assert_eq!(
+        h.call("invoice_draft_delete", json!({"id": id}))
+            .unwrap_err()["code"],
+        "protected"
+    );
+
+    let acc = h.ok("accounts_overview", json!({"includeArchived": false}));
+    let chk = acc["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["name"] == "Everyday Checking")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let paid = h.ok("invoice_payment", json!({"input": {"invoice_id": id, "date": t, "amount": m(60_500), "account_id": chk, "fee": m(500), "note": ""}, "today": t}));
+    assert_eq!(paid["status"], "partial");
+    assert_eq!(n(&paid["balance"]), 100_000);
+    assert_eq!(h.call("invoice_payment", json!({"input": {"invoice_id": id, "date": t, "amount": m(999_999), "account_id": chk, "fee": null, "note": ""}, "today": t})).unwrap_err()["code"], "validation");
+    let pid = paid["payments"][0]["id"].as_i64().unwrap();
+    assert_eq!(
+        h.call(
+            "invoice_payment_void",
+            json!({"paymentId": pid, "reason": " ", "today": t})
+        )
+        .unwrap_err()["code"],
+        "validation"
+    );
+    let re = h.ok(
+        "invoice_payment_void",
+        json!({"paymentId": pid, "reason": "bounced", "today": t}),
+    );
+    assert_eq!(re["status"], "unpaid");
+
+    // reports
+    let fy = h.ok("business_fiscal_year", json!({"date": t}));
+    let from = fy["from"].as_str().unwrap().to_string();
+    let to = fy["to"].as_str().unwrap().to_string();
+    let pnl = h.ok("business_pnl", json!({"from": from, "to": to}));
+    assert_eq!(n(&pnl["income_total"]), 150_000, "income excludes the tax");
+    let aging = h.ok("business_aging", json!({"today": t}));
+    assert_eq!(n(&aging["totals"][0]["total"]), 160_500);
+    let st = h.ok(
+        "business_sales_tax",
+        json!({"from": from, "to": to, "today": t}),
+    );
+    assert_eq!(n(&st["rows"][0]["tax"]), 10_500);
+    h.ok(
+        "business_tax_label_set",
+        json!({"categoryId": consulting, "label": "Gross receipts"}),
+    );
+    let ts = h.ok("business_tax_summary", json!({"from": from, "to": to}));
+    assert_eq!(ts["income"][0]["label"], "Gross receipts");
+    assert!(
+        h.ok("business_tax_labels", json!({}))
+            .as_array()
+            .unwrap()
+            .len()
+            > 3
+    );
+    let ov = h.ok("business_overview", json!({"today": t}));
+    assert_eq!(ov["open_count"], 1);
+    assert_eq!(n(&ov["ytd_income"]), 150_000);
+
+    // void the invoice
+    assert_eq!(
+        h.call("invoice_void", json!({"id": id, "reason": " ", "today": t}))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    let v = h.ok(
+        "invoice_void",
+        json!({"id": id, "reason": "test", "today": t}),
+    );
+    assert_eq!(v["status"], "void");
+    assert_eq!(
+        n(&h.ok("business_pnl", json!({"from": from, "to": to}))["income_total"]),
+        0,
+        "a voided invoice nets out of the business P&L"
+    );
+    h.ok("client_archive", json!({"id": client, "archived": true}));
+    assert_eq!(
+        h.ok("clients_list", json!({"includeArchived": false}))
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
+}

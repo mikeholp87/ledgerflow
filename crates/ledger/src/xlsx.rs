@@ -10,11 +10,11 @@ use crate::error::{LedgerError, Result};
 use crate::reports::{decimal_of, Cell, Report};
 use rust_xlsxwriter::{Format, Workbook, Worksheet};
 
-fn xe(e: rust_xlsxwriter::XlsxError) -> LedgerError {
+pub(crate) fn xe(e: rust_xlsxwriter::XlsxError) -> LedgerError {
     LedgerError::Validation(format!("could not build the spreadsheet: {e}"))
 }
 
-fn exact_f64(text: &str) -> Option<f64> {
+pub(crate) fn exact_f64(text: &str) -> Option<f64> {
     let sig = text.chars().filter(char::is_ascii_digit).count();
     if sig > 15 {
         return None;
@@ -22,7 +22,7 @@ fn exact_f64(text: &str) -> Option<f64> {
     text.parse::<f64>().ok().filter(|f| f.is_finite())
 }
 
-fn money_format(exp: u32) -> Format {
+pub(crate) fn money_format(exp: u32) -> Format {
     let fmt = match exp {
         0 => "#,##0".to_string(),
         n => format!("#,##0.{}", "0".repeat(usize::try_from(n).unwrap_or(2))),
@@ -30,7 +30,13 @@ fn money_format(exp: u32) -> Format {
     Format::new().set_num_format(fmt)
 }
 
-fn put_text(ws: &mut Worksheet, row: u32, col: u16, s: &str, f: Option<&Format>) -> Result<()> {
+pub(crate) fn put_text(
+    ws: &mut Worksheet,
+    row: u32,
+    col: u16,
+    s: &str,
+    f: Option<&Format>,
+) -> Result<()> {
     match f {
         Some(f) => ws.write_string_with_format(row, col, s, f),
         None => ws.write_string(row, col, s),

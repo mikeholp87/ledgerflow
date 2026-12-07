@@ -48,7 +48,10 @@ pub fn valuation_account(conn: &Connection) -> Result<AccountId> {
 
 fn valuable(conn: &Connection, id: AccountId) -> Result<Account> {
     let a = get_account(conn, id)?;
-    if a.kind != AccountKind::Asset || CASH_SUBTYPES.contains(&a.subtype.as_str()) {
+    if a.kind != AccountKind::Asset
+        || CASH_SUBTYPES.contains(&a.subtype.as_str())
+        || a.subtype == "receivable"
+    {
         return invalid("valuations are for property, investment and other non-cash assets; reconcile cash accounts against statements instead");
     }
     if a.is_archived {
@@ -260,7 +263,10 @@ pub struct AssetRow {
 pub fn assets_overview(conn: &Connection) -> Result<Vec<AssetRow>> {
     let mut out = vec![];
     for b in account_balances(conn, None)? {
-        if b.kind != AccountKind::Asset || CASH_SUBTYPES.contains(&b.subtype.as_str()) {
+        if b.kind != AccountKind::Asset
+            || CASH_SUBTYPES.contains(&b.subtype.as_str())
+            || b.subtype == "receivable"
+        {
             continue;
         }
         let a = get_account(conn, b.account_id)?;
