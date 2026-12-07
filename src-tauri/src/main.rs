@@ -64,6 +64,8 @@ fn main() {
             commands::tx_fx_transfer,
             commands::tx_loan_payment,
             commands::tx_adjustment,
+            commands::tx_update_categorized,
+            commands::tx_update_transfer,
             commands::tx_get,
             commands::tx_replace,
             commands::tx_void,

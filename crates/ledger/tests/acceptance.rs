@@ -754,3 +754,31 @@ fn demo_seed_is_balanced_and_deterministic() {
     assert_eq!(a, b, "seed must be deterministic");
     assert!(a.0 > 200, "{a:?}");
 }
+
+#[test]
+fn update_via_builders_keeps_history() {
+    let mut t = setup();
+    let chk = t.checking("Checking", 100_000);
+    let (food, shop) = (t.category("Food and groceries"), t.category("Shopping"));
+    let id =
+        tx::record_expense(t.conn(), &single(meta("2026-06-01"), chk, food, usd(2_000))).unwrap();
+    tx::update_categorized(
+        t.conn(),
+        id,
+        &single(meta("2026-06-01"), chk, shop, usd(3_000)),
+        EntryKind::Expense,
+        "recategorised",
+    )
+    .unwrap();
+    assert_eq!(t.balance(chk).ledger, usd(97_000));
+    let d = journal::get_entry(t.conn(), id).unwrap();
+    assert_eq!((d.revision, d.postings.len()), (2, 2));
+    assert!(tx::update_categorized(
+        t.conn(),
+        id,
+        &single(meta("2026-06-01"), chk, shop, usd(1)),
+        EntryKind::Transfer,
+        ""
+    )
+    .is_err());
+}

@@ -1,6 +1,6 @@
 //! Benchmark: bulk-load N synthetic expenses, then time the hot queries.
 //! Usage: cargo run --release -p ledger --example bench -- 100000
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::Currency;
 use ledger::{accounts::*, balances, register::*, *};

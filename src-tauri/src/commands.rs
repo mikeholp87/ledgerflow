@@ -127,7 +127,7 @@ pub async fn choose_file(app: AppHandle, kind: FileKind) -> Res<Option<String>> 
                 .add_filter("LedgerFlow backup", &["lfbackup"])
                 .blocking_pick_file(),
             FileKind::SaveBackup => d
-                .set_file_name(&database::backup_file_name())
+                .set_file_name(database::backup_file_name())
                 .add_filter("LedgerFlow backup", &["lfbackup"])
                 .blocking_save_file(),
             FileKind::BackupDir => d.blocking_pick_folder(),
@@ -225,6 +225,7 @@ fn put_setting(conn: &rusqlite::Connection, key: &str, value: &str) -> Res<()> {
         "INSERT INTO application_settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, value),
     )
+    .map(|_| ())
     .map_err(|e| ledger::LedgerError::from(e).into())
 }
 
@@ -628,6 +629,37 @@ pub async fn tx_adjustment(
             account_id,
             delta,
         )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn tx_update_categorized(
+    state: S<'_>,
+    id: EntryId,
+    kind: ledger::EntryKind,
+    req: tx::CategorizedTx,
+    reason: String,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(tx::update_categorized(
+            v.conn_mut(),
+            id,
+            &req,
+            kind,
+            &reason,
+        )?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn tx_update_transfer(
+    state: S<'_>,
+    id: EntryId,
+    req: tx::TransferTx,
+    reason: String,
+) -> Res<()> {
+    run(&state, move |v| {
+        Ok(tx::update_transfer(v.conn_mut(), id, &req, &reason)?)
     })
     .await
 }

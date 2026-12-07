@@ -83,13 +83,13 @@ pub struct CategorizedTx {
     pub splits: Vec<Split>,
 }
 
-fn categorized(
-    conn: &mut Connection,
-    r: &CategorizedTx,
-    kind: EntryKind,
-    want: AccountKind,
-    account_gets_debit: bool,
-) -> Result<EntryId> {
+fn build_categorized(conn: &Connection, r: &CategorizedTx, kind: EntryKind) -> Result<NewEntry> {
+    let (want, account_gets_debit) = match kind {
+        EntryKind::Expense => (AccountKind::Expense, false),
+        EntryKind::Income => (AccountKind::Income, true),
+        EntryKind::Refund => (AccountKind::Expense, true),
+        _ => return invalid("not a categorized transaction kind"),
+    };
     let acct = require_real(conn, r.account_id)?;
     let total = split_total(conn, &acct, &r.splits, want)?;
     let st = r.meta.status;
@@ -107,18 +107,45 @@ fn categorized(
         };
         postings.push(pos(s.category_id, a, &s.memo, Status::Pending));
     }
-    post_entry(conn, &r.meta.clone().into_entry(kind, None, postings))
+    Ok(r.meta.clone().into_entry(kind, None, postings))
+}
+
+/// Replace an existing categorized entry through the same builder used to create it.
+pub fn update_categorized(
+    conn: &mut Connection,
+    id: EntryId,
+    r: &CategorizedTx,
+    kind: EntryKind,
+    reason: &str,
+) -> Result<()> {
+    let e = build_categorized(conn, r, kind)?;
+    crate::journal::replace_entry(conn, id, &e, reason)
+}
+
+pub fn update_transfer(
+    conn: &mut Connection,
+    id: EntryId,
+    r: &TransferTx,
+    reason: &str,
+) -> Result<()> {
+    let e = build_transfer(conn, r)?;
+    crate::journal::replace_entry(conn, id, &e, reason)
+}
+
+fn categorized(conn: &mut Connection, r: &CategorizedTx, kind: EntryKind) -> Result<EntryId> {
+    let e = build_categorized(conn, r, kind)?;
+    post_entry(conn, &e)
 }
 
 pub fn record_expense(conn: &mut Connection, r: &CategorizedTx) -> Result<EntryId> {
-    categorized(conn, r, EntryKind::Expense, AccountKind::Expense, false)
+    categorized(conn, r, EntryKind::Expense)
 }
 pub fn record_income(conn: &mut Connection, r: &CategorizedTx) -> Result<EntryId> {
-    categorized(conn, r, EntryKind::Income, AccountKind::Income, true)
+    categorized(conn, r, EntryKind::Income)
 }
 /// Money back from a merchant: reduces the expense category (never counts as income).
 pub fn record_refund(conn: &mut Connection, r: &CategorizedTx) -> Result<EntryId> {
-    categorized(conn, r, EntryKind::Refund, AccountKind::Expense, true)
+    categorized(conn, r, EntryKind::Refund)
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -129,8 +156,7 @@ pub struct TransferTx {
     pub amount: Money,
 }
 
-/// Same-currency transfer: one event, two postings. Never touches income/expense.
-pub fn record_transfer(conn: &mut Connection, r: &TransferTx) -> Result<EntryId> {
+fn build_transfer(conn: &Connection, r: &TransferTx) -> Result<NewEntry> {
     if r.from_account == r.to_account {
         return invalid("choose two different accounts");
     }
@@ -147,12 +173,15 @@ pub fn record_transfer(conn: &mut Connection, r: &TransferTx) -> Result<EntryId>
         pos(r.from_account, r.amount.checked_neg()?, "", st),
         pos(r.to_account, r.amount, "", st),
     ];
-    post_entry(
-        conn,
-        &r.meta
-            .clone()
-            .into_entry(EntryKind::Transfer, None, postings),
-    )
+    Ok(r.meta
+        .clone()
+        .into_entry(EntryKind::Transfer, None, postings))
+}
+
+/// Same-currency transfer: one event, two postings. Never touches income/expense.
+pub fn record_transfer(conn: &mut Connection, r: &TransferTx) -> Result<EntryId> {
+    let e = build_transfer(conn, r)?;
+    post_entry(conn, &e)
 }
 
 #[derive(Debug, Clone, Deserialize)]
