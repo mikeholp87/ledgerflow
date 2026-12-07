@@ -346,3 +346,61 @@ fn prune_keeps_newest_and_ignores_foreign_files() {
         "{name}"
     );
 }
+
+#[test]
+fn v1_vault_upgrades_to_current_schema_keeping_data_and_a_backup() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("old.lfvault");
+    let pass = pw("correct horse battery");
+    {
+        // build a genuine schema-v1 vault (as shipped by the first release)
+        let mut conn = crate::vault::open_connection(&p, &pass, true).unwrap();
+        crate::migrate::run(&mut conn, &crate::migrate::MIGRATIONS[..1], &now_rfc3339()).unwrap();
+        conn.execute(
+            "INSERT INTO currencies (code, exponent) VALUES ('USD', 2)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO workspace (id, uuid, name, reporting_currency, created_at) VALUES (1, 'u', 'Old vault', 'USD', 't')",
+            [],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO tags (name) VALUES ('survives upgrade')", [])
+            .unwrap();
+        assert_eq!(crate::migrate::current_version(&conn).unwrap(), 1);
+    }
+    let v = Vault::open(&p, &pw("correct horse battery")).unwrap();
+    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 2);
+    let t: String = v
+        .conn()
+        .query_row("SELECT name FROM tags", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(t, "survives upgrade");
+    for table in [
+        "budgets",
+        "budget_allocations",
+        "recurring_schedules",
+        "scheduled_occurrences",
+        "savings_goals",
+        "goal_allocations",
+        "reconciliations",
+        "reconciliation_items",
+        "saved_reports",
+    ] {
+        let n: i64 = v
+            .conn()
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0, "{table}");
+    }
+    v.integrity_check().unwrap();
+    // the safety backup written before migrating is a valid v1 snapshot
+    let mut b = p.as_os_str().to_owned();
+    b.push(".pre-migration-v1.lfbackup");
+    let prev = preview_backup(&PathBuf::from(b), &pass).unwrap();
+    assert_eq!(
+        (prev.workspace_name.as_str(), prev.manifest.schema_version),
+        ("Old vault", 1)
+    );
+}

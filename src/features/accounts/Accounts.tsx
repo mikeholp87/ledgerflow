@@ -54,6 +54,7 @@ export function Accounts() {
                     <Button variant="ghost" size="icon" aria-label={a.is_archived ? 'Unarchive account' : 'Archive account'} onClick={() => archive.mutate(a)}>{a.is_archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}</Button></div>
                 </div>
                 <Balance b={bal(a.id)} />
+                <button type="button" className="mt-2 text-xs text-info underline" onClick={() => go('reconcile', { accountId: a.id })}>Reconcile with a statement</button>
               </Card>
             ))}
           </div>

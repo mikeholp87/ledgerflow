@@ -29,3 +29,18 @@ export const isValidIsoDate = (s: string) => {
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
   return isoDate(d) === s
 }
+
+export const currentYm = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}`
+export function ymAdd(ym: string, delta: number): string {
+  const [y = 0, m = 1] = ym.split('-').map(Number)
+  const t = y * 12 + (m - 1) + delta
+  return `${Math.floor(t / 12)}-${pad((t % 12) + 1)}`
+}
+export function ymLabel(ym: string): string {
+  const [y = 0, m = 1] = ym.split('-').map(Number)
+  return new Date(y, m - 1, 1).toLocaleString(undefined, { month: 'long', year: 'numeric' })
+}
+export const addDays = (iso: string, n: number) => {
+  const [y = 0, m = 1, d = 1] = iso.split('-').map(Number)
+  return isoDate(new Date(y, m - 1, d + n))
+}

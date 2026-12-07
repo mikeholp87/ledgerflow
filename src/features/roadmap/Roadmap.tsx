@@ -2,8 +2,8 @@ import { Card, Badge } from '@/components/ui'
 
 const PHASES: [string, 'done' | 'next' | 'later', string[]][] = [
   ['Phase 1 — Secure core (this release)', 'done', ['Encrypted vault, backup & restore', 'Accounts, categories, payees, tags', 'Double-entry transactions: income, expense, split, transfer, currency transfer, loan payment, refund', 'Transaction register (virtualized), dashboard, multi-currency valuation']],
-  ['Phase 2 — Practical budgeting', 'next', ['Monthly budgets, envelopes, rollovers', 'Recurring bills & calendar, savings goals', 'Bank reconciliation', 'Core reports']],
-  ['Phase 3 — Imports & automation', 'later', ['CSV / OFX / QFX / QIF import with duplicate detection', 'Transfer matching, import rollback', 'Transaction rules, report exports']],
+  ['Phase 2 — Practical budgeting', 'done', ['Budgets: category, zero-based, envelope, percentage, 50/30/20, custom; rollovers; suggestions', 'Recurring bills, calendar, subscriptions, detection', 'Savings goals with earmarks and what-if projections', 'Bank reconciliation with audited reopen', 'Core reports with filters, drill-down, CSV and HTML export']],
+  ['Phase 3 — Imports & automation (next)', 'next', ['CSV / OFX / QFX / QIF import with duplicate detection', 'Transfer matching, import rollback', 'Transaction rules, XLSX and PDF report exports']],
   ['Phase 4 — Advanced planning', 'later', ['Debt planner, cash-flow forecast, net worth history', 'Investments & retirement scenarios']],
   ['Phase 5 — Business', 'later', ['Clients, invoices, profit & loss, tax organization']],
   ['Phase 6 — Optional integrations', 'later', ['Bank sync providers, market prices, exchange-rate updates, local/optional AI assistant']],

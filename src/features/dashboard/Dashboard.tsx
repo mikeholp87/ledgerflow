@@ -8,14 +8,15 @@ import { Badge, Button, Card, Dialog, ErrorNote, Spinner } from '@/components/ui
 import { Chart, chartColors } from '@/components/Chart'
 import { useSession } from '@/stores/session'
 import { useUi } from '@/stores/ui'
-import { RANGE_LABELS } from '@/lib/dates'
+import { RANGE_LABELS, addDays, currentYm, today, ymLabel } from '@/lib/dates'
 
-type WidgetId = 'tiles' | 'networth' | 'cashflow' | 'categories' | 'accounts' | 'recent'
+type WidgetId = 'tiles' | 'networth' | 'cashflow' | 'categories' | 'accounts' | 'recent' | 'bills' | 'budget' | 'goals'
 interface WidgetCfg { id: WidgetId; hidden: boolean; wide: boolean }
-const TITLES: Record<WidgetId, string> = { tiles: 'Summary', networth: 'Net worth history', cashflow: 'Income vs expenses', categories: 'Spending by category', accounts: 'Accounts', recent: 'Recent transactions' }
+const TITLES: Record<WidgetId, string> = { tiles: 'Summary', networth: 'Net worth history', cashflow: 'Income vs expenses', categories: 'Spending by category', accounts: 'Accounts', recent: 'Recent transactions', bills: 'Upcoming bills and income', budget: 'Budget status', goals: 'Savings goals' }
 const DEFAULT_LAYOUT: WidgetCfg[] = [
   { id: 'tiles', hidden: false, wide: true }, { id: 'networth', hidden: false, wide: false }, { id: 'cashflow', hidden: false, wide: false },
-  { id: 'categories', hidden: false, wide: false }, { id: 'accounts', hidden: false, wide: false }, { id: 'recent', hidden: false, wide: true },
+  { id: 'categories', hidden: false, wide: false }, { id: 'accounts', hidden: false, wide: false },
+  { id: 'bills', hidden: false, wide: false }, { id: 'budget', hidden: false, wide: false }, { id: 'goals', hidden: false, wide: false }, { id: 'recent', hidden: false, wide: true },
 ]
 
 function parseLayout(raw?: string): WidgetCfg[] {
@@ -108,6 +109,9 @@ function Widget({ id, d }: { id: WidgetId; d: D }) {
     }
     case 'accounts':
       return <AccountList d={d} />
+    case 'bills': return <BillsWidget />
+    case 'budget': return <BudgetWidget />
+    case 'goals': return <GoalsWidget />
     case 'recent':
       return d.recent.length === 0 ? <p className="text-sm text-muted">No transactions yet.</p> : (
         <table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="py-1">Date</th><th>Payee</th><th>Account</th><th className="text-right">Amount</th></tr></thead>
@@ -117,6 +121,62 @@ function Widget({ id, d }: { id: WidgetId; d: D }) {
           ))}</tbody></table>
       )
   }
+}
+
+function BillsWidget() {
+  const go = useSession((s) => s.go)
+  const t = today()
+  const q = useQuery({ queryKey: ['bills', addDays(t, -60), addDays(t, 30), t], queryFn: () => api.bills(addDays(t, -60), addDays(t, 30), t) })
+  const pend = (q.data ?? []).filter((o) => o.status === 'pending')
+  const overdue = pend.filter((o) => o.overdue).length
+  if (q.isLoading) return <Spinner />
+  return (
+    <div className="text-sm">
+      {overdue > 0 && <p className="mb-2 rounded-md bg-dangersoft px-2 py-1 text-danger">▲ {overdue} overdue</p>}
+      {pend.length === 0 ? <p className="text-muted">Nothing due soon.</p> : (
+        <ul className="divide-y divide-border">{pend.slice(0, 5).map((o) => (
+          <li key={o.id} className="flex justify-between py-1.5"><span><span className="num mr-2 text-muted">{o.due_date.slice(5)}</span>{o.name}{o.overdue ? <Badge tone="bad"> overdue</Badge> : null}</span><span className={`num ${o.kind === 'income' ? 'text-accent' : ''}`}>{o.kind === 'income' ? '+' : ''}{formatMoney(o.amount)}</span></li>
+        ))}</ul>
+      )}
+      <button className="mt-2 text-xs text-info underline" onClick={() => go('bills')}>Open bills</button>
+    </div>
+  )
+}
+
+function BudgetWidget() {
+  const go = useSession((s) => s.go)
+  const budgets = useQuery({ queryKey: ['budgets'], queryFn: () => api.budgets(false) })
+  const b = budgets.data?.find((x) => x.period_kind === 'monthly')
+  const key = currentYm()
+  const p = useQuery({ queryKey: ['planner', b?.id, key], enabled: !!b, queryFn: () => api.planner(b!.id, key, today()) })
+  if (budgets.isLoading) return <Spinner />
+  if (!b) return <div className="text-sm text-muted">No budget yet. <button className="text-info underline" onClick={() => go('budget')}>Create one</button></div>
+  const rows = (p.data?.rows ?? []).filter((r) => r.kind === 'expense')
+  const bad = rows.filter((r) => r.status === 'over' || r.status === 'warning').slice(0, 4)
+  const t = p.data?.totals
+  const used = t && BigInt(t.planned_expenses.minor) > 0n ? Number((BigInt(t.actual_expenses.minor) * 1000n) / BigInt(t.planned_expenses.minor)) / 10 : null
+  return (
+    <div className="text-sm">
+      <div className="mb-1 flex justify-between"><span className="text-muted">{b.name} · {ymLabel(key)}</span><span className="num font-medium">{used === null ? '—' : `${used}% used`}</span></div>
+      {t && <div className="num mb-2 text-xs text-muted">{formatMoney(t.actual_expenses)} of {formatMoney(t.planned_expenses)} planned</div>}
+      <div className="mb-3 h-2 overflow-hidden rounded bg-panel2" role="progressbar" aria-label="Budget utilization" aria-valuenow={Math.min(100, used ?? 0)} aria-valuemin={0} aria-valuemax={100}><div className={`h-full ${used !== null && used > 100 ? 'bg-danger' : used !== null && used >= 85 ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${Math.min(100, used ?? 0)}%` }} /></div>
+      {bad.length > 0 && <ul>{bad.map((r) => <li key={r.category_id} className="flex justify-between py-0.5"><span>{r.status === 'over' ? '▲' : '!'} {r.name}</span><span className="num text-muted">{r.pct_used}%</span></li>)}</ul>}
+      <button className="mt-2 text-xs text-info underline" onClick={() => go('budget')}>Open planner</button>
+    </div>
+  )
+}
+
+function GoalsWidget() {
+  const go = useSession((s) => s.go)
+  const q = useQuery({ queryKey: ['goals', today()], queryFn: () => api.goals(today()) })
+  if (q.isLoading) return <Spinner />
+  if (!q.data?.length) return <div className="text-sm text-muted">No goals yet. <button className="text-info underline" onClick={() => go('goals')}>Create one</button></div>
+  return (
+    <ul className="space-y-3 text-sm">{q.data.slice(0, 4).map((g) => (
+      <li key={g.goal.id}><div className="flex justify-between"><span>{g.goal.name}</span><span className="num text-muted">{g.percent_funded}%</span></div>
+        <div className="mt-1 h-1.5 overflow-hidden rounded bg-panel2" role="progressbar" aria-label={`${g.goal.name} progress`} aria-valuenow={Math.min(100, Number(g.percent_funded))} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-info" style={{ width: `${Math.min(100, Number(g.percent_funded))}%` }} /></div></li>
+    ))}</ul>
+  )
 }
 
 function AccountList({ d }: { d: D }) {

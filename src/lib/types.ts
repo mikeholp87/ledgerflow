@@ -84,3 +84,112 @@ export interface BackupPreview {
   workspace_name: string; account_count: number; entry_count: number
 }
 export type FileKind = 'open_vault' | 'new_vault' | 'open_backup' | 'save_backup' | 'backup_dir'
+
+// ------------------------------------------------------------------ Phase 2
+export type Method = 'category' | 'zero_based' | 'envelope' | 'percentage' | 'fifty_thirty_twenty' | 'custom'
+export interface Budget {
+  id: number; name: string; method: Method; scope: 'all' | 'personal' | 'business'; period_kind: 'monthly' | 'annual' | 'custom'
+  custom_start: string | null; custom_end: string | null; currency: string; rollover_mode: 'none' | 'unused' | 'all'
+  start_period: string; is_archived: boolean
+}
+export interface NewBudget {
+  name: string; method: Method; scope: string; period_kind: string; custom_start: string | null; custom_end: string | null
+  currency: string; rollover_mode: string; start_period: string
+}
+export interface PlannerRow {
+  category_id: number; name: string; kind: AccountKind; parent_id: number | null; planned: Money; actual: Money; carried_in: Money
+  remaining: Money; forecast: Money; pct_used: string | null; status: 'ok' | 'warning' | 'over' | 'unbudgeted'
+  prior_year_actual: Money | null; percent: string | null; bucket: string | null
+}
+export interface Planner {
+  budget: Budget; period_key: string; from: string; to: string; rows: PlannerRow[]
+  totals: { planned_income: Money; actual_income: Money; planned_expenses: Money; actual_expenses: Money }
+  base_income: Money
+  zero_based: { planned_income: Money; planned_expenses: Money; unallocated: Money; balanced: boolean } | null
+  envelope: { budgetable_cash: Money; assigned_total: Money; unassigned: Money; overspent_envelopes: number } | null
+  buckets: { bucket: string; target_pct: number; target: Money; actual: Money; actual_pct: string | null }[] | null
+  unbucketed_spending: Money | null; missing_rates: string[]
+}
+export interface Suggestion { category_id: number; name: string; suggested: Money; current: Money }
+
+export interface Occurrence {
+  id: number; schedule_id: number; name: string; kind: 'expense' | 'income' | 'transfer'; due_date: string; amount: Money
+  status: 'pending' | 'posted' | 'skipped'; payee: string; account_name: string; to_account_name: string | null
+  category_name: string | null; variable: boolean; auto_post: boolean; is_subscription: boolean; snoozed_until: string | null
+  entry_id: number | null; overdue: boolean; due_soon: boolean
+}
+export interface Schedule {
+  id: number; uuid: string; name: string; kind: string; account_id: number; to_account_id: number | null; category_id: number | null
+  payee: string; amount: Money; variable: boolean; frequency: string; every_n: number; custom_unit: string | null
+  anchor_date: string; end_date: string | null; status: 'active' | 'paused' | 'cancelled'; auto_post: boolean
+  reminder_days: number; is_subscription: boolean; classification: string; memo: string
+}
+export interface NewSchedule {
+  name: string; kind: string; account_id: number; to_account_id: number | null; category_id: number | null; payee: string
+  amount: Money; variable: boolean; frequency: string; every_n: number; custom_unit: string | null; anchor_date: string
+  end_date: string | null; auto_post: boolean; reminder_days: number; is_subscription: boolean; classification: string; memo: string
+}
+export interface SubscriptionRow {
+  schedule_id: number; name: string; payee: string; amount: Money; frequency: string; monthly: Money; annual: Money
+  next_due: string | null; price_changes: { effective_date: string; amount: Money; previous: Money }[]; latest_increase_pct: string | null
+}
+export interface SubscriptionSummary {
+  rows: SubscriptionRow[]; monthly_total: Money; annual_total: Money; renewals_next_30_days: number
+  duplicates: { reason: string; schedule_ids: number[]; names: string[] }[]; missing_rates: string[]
+}
+export interface RecurringCandidate {
+  payee: string; frequency: string; occurrences: number; typical_amount: Money; variable: boolean; last_date: string
+  next_due: string; account_id: number; category_id: number
+}
+
+export interface Goal {
+  id: number; name: string; target: Money; deadline: string | null; priority: number; status: string
+  monthly_contribution: Money; notes: string
+}
+export interface GoalProgress {
+  goal: Goal; allocated: Money; allocations: { account_id: number; account_name: string; amount: Money }[]
+  percent_funded: string; remaining: Money; funded: boolean; months_left: number | null; overdue: boolean
+  required_monthly: Money | null; estimated_completion: string | null; on_track: boolean | null
+  shortfall_monthly: Money | null; over_allocated_accounts: string[]; missing_rates: string[]
+}
+export interface GoalEvent { date: string; account_id: number | null; delta: Money; note: string }
+export interface Projection { points: { month: number; balance: Money }[]; months_to_target: number | null }
+
+export interface Reconciliation {
+  id: number; account_id: number; account_name: string; liability: boolean; statement_date: string; opening: Money; closing: Money
+  status: 'in_progress' | 'completed' | 'reopened'; adjustment_entry_id: number | null; note: string; created_at: string
+  completed_at: string | null; reopened_at: string | null; reopen_reason: string | null
+}
+export interface ReconCandidate {
+  posting_id: number; entry_id: number; date: string; payee: string | null; memo: string; amount: Money; status: Status; selected: boolean
+}
+export interface ReconView {
+  reconciliation: Reconciliation; candidates: ReconCandidate[]
+  summary: {
+    statement_closing: Money; calculated_balance: Money; difference: Money; reconciled_balance: Money; opening_matches: boolean
+    outstanding_deposits: Money; outstanding_payments: Money; selected_count: number
+  }
+}
+export interface ReconStatus {
+  account_id: number; account_name: string; last_statement_date: string | null; unreconciled_count: number; needs_attention: boolean
+}
+
+export interface ReportFilters {
+  accounts: number[]; categories: number[]; payees: number[]; tags: string[]; classification: 'personal' | 'business' | null; status: Status | null
+}
+export interface ReportRequest {
+  kind: string; from: string; to: string; filters: ReportFilters; budget_id: number | null; period_key: string | null
+}
+export type Cell = { t: 'text'; v: string } | { t: 'money'; v: Money } | { t: 'pct'; v: string } | { t: 'int'; v: number } | { t: 'empty' }
+export interface Drill { category_id: number | null; payee_id: number | null; month: string | null }
+export interface Report {
+  meta: {
+    kind: string; title: string; from: string; to: string; reporting_currency: string; valuation_date: string; basis: string
+    filters: ReportFilters; generated_at: string; missing_data: string[]; budget: string | null
+  }
+  columns: { key: string; label: string; numeric: boolean }[]
+  rows: { cells: Cell[]; drill: Drill | null; emphasis: boolean }[]
+}
+export interface DrillRow { entry_id: number; date: string; payee: string | null; memo: string; account: string; category: string; amount: Money }
+export interface SavedReport { id: number; name: string; request: ReportRequest }
+export type FileKindExt = FileKind | 'save_report_csv' | 'save_report_html'

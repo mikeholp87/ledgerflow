@@ -67,6 +67,59 @@ export const api = {
   dashboard: (from: string, to: string) => call<T.Dashboard>('dashboard', { from, to }),
   currencies: () => call<T.CurrencyInfo[]>('currencies_list'),
   rateSet: (base: string, quote: string, rate: string, date: string) => call<void>('rate_set', { base, quote, rate, date }),
+  // budgets
+  budgets: (includeArchived = false) => call<T.Budget[]>('budgets_list', { includeArchived }),
+  budgetCreate: (budget: T.NewBudget) => call<number>('budget_create', { budget }),
+  budgetUpdate: (id: number, patch: Record<string, unknown>) => call<void>('budget_update', { id, patch }),
+  planner: (budgetId: number, periodKey: string, today: string) => call<T.Planner>('budget_planner', { budgetId, periodKey, today }),
+  setAllocation: (budgetId: number, categoryId: number, periodKey: string, planned: T.Money, percent: string | null, today: string) =>
+    call<void>('budget_set_allocation', { budgetId, categoryId, periodKey, planned, percent, today }),
+  budgetTransfer: (budgetId: number, periodKey: string, from: number, to: number, amount: T.Money) =>
+    call<void>('budget_transfer', { budgetId, periodKey, from, to, amount }),
+  copyPeriod: (budgetId: number, fromKey: string, toKey: string, overwrite: boolean, today: string) =>
+    call<number>('budget_copy_period', { budgetId, fromKey, toKey, overwrite, today }),
+  suggest: (budgetId: number, periodKey: string, lookback: number) => call<T.Suggestion[]>('budget_suggest', { budgetId, periodKey, lookback }),
+  setBucket: (categoryId: number, bucket: string | null) => call<void>('category_bucket_set', { categoryId, bucket }),
+  // bills
+  bills: (from: string, to: string, today: string) => call<T.Occurrence[]>('bills_overview', { from, to, today }),
+  schedules: (includeCancelled = false) => call<T.Schedule[]>('schedules_list', { includeCancelled }),
+  scheduleCreate: (schedule: T.NewSchedule) => call<number>('schedule_create', { schedule }),
+  scheduleUpdate: (id: number, patch: Record<string, unknown>) => call<void>('schedule_update', { id, patch }),
+  scheduleStatus: (id: number, status: string, today: string) => call<void>('schedule_set_status', { id, status, today }),
+  schedulePrice: (id: number, effectiveDate: string, amount: T.Money) => call<void>('schedule_price_change', { id, effectiveDate, amount }),
+  occConfirm: (id: number, date: string | null, amount: T.Money | null) => call<number>('occurrence_confirm', { id, date, amount }),
+  occSkip: (id: number) => call<void>('occurrence_skip', { id }),
+  occSnooze: (id: number, until: string) => call<void>('occurrence_snooze', { id, until }),
+  subscriptions: (today: string) => call<T.SubscriptionSummary>('subscriptions_summary', { today }),
+  detectRecurring: (today: string) => call<T.RecurringCandidate[]>('recurring_detect', { today }),
+  // goals
+  goals: (today: string) => call<T.GoalProgress[]>('goals_list', { today }),
+  goalCreate: (goal: Record<string, unknown>) => call<number>('goal_create', { goal }),
+  goalUpdate: (id: number, patch: Record<string, unknown>) => call<void>('goal_update', { id, patch }),
+  goalAllocate: (goalId: number, accountId: number, amount: T.Money, date: string, note: string) =>
+    call<void>('goal_allocate', { goalId, accountId, amount, date, note }),
+  goalEvents: (goalId: number) => call<T.GoalEvent[]>('goal_events', { goalId }),
+  goalProject: (target: T.Money, current: T.Money, monthly: T.Money, annualRatePct: string, months: number) =>
+    call<T.Projection>('goal_project', { target, current, monthly, annualRatePct, months }),
+  // reconciliation
+  reconStart: (accountId: number, statementDate: string, opening: T.Money, closing: T.Money) =>
+    call<number>('recon_start', { accountId, statementDate, opening, closing }),
+  reconView: (id: number) => call<T.ReconView>('recon_view', { id }),
+  reconSelect: (id: number, postingIds: number[], selected: boolean) => call<void>('recon_select', { id, postingIds, selected }),
+  reconComplete: (id: number, adjustmentNote: string | null) => call<void>('recon_complete', { id, adjustmentNote }),
+  reconReopen: (id: number, reason: string) => call<void>('recon_reopen', { id, reason }),
+  reconCancel: (id: number) => call<void>('recon_cancel', { id }),
+  reconHistory: (accountId: number) => call<T.Reconciliation[]>('recon_history', { accountId }),
+  reconOpenSession: (accountId: number) => call<number | null>('recon_open_session', { accountId }),
+  reconStatus: (today: string, staleDays = 45) => call<T.ReconStatus[]>('recon_status', { today, staleDays }),
+  // reports
+  reportKinds: () => call<{ key: string; title: string }[]>('report_kinds'),
+  reportRun: (request: T.ReportRequest) => call<T.Report>('report_run', { request }),
+  reportDrill: (request: T.ReportRequest, drill: T.Drill) => call<T.DrillRow[]>('report_drill', { request, drill }),
+  reportSaved: () => call<T.SavedReport[]>('report_saved_list'),
+  reportSave: (name: string, request: T.ReportRequest) => call<number>('report_save', { name, request }),
+  reportSavedDelete: (id: number) => call<void>('report_saved_delete', { id }),
+  reportExport: (request: T.ReportRequest, format: 'csv' | 'html') => call<string | null>('report_export', { request, format }),
   backupCreate: (dest: string | null) => call<T.BackupDone>('backup_create', { dest }),
   backupPreview: (path: string, passphrase: string) => call<T.BackupPreview>('backup_preview', { path, passphrase }),
   backupRestore: (path: string, passphrase: string, dest: string, replaceExisting: boolean) =>

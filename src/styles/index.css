@@ -70,3 +70,10 @@ option { background-color: var(--panel); color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+@media print {
+  nav, header, footer, aside, .no-print { display: none !important; }
+  body { overflow: visible !important; background: #fff !important; color: #000 !important; }
+  #root, main, #main { height: auto !important; overflow: visible !important; }
+  .overflow-y-auto, .overflow-x-auto { overflow: visible !important; }
+}

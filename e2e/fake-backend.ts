@@ -29,6 +29,50 @@ export function installFakeBackend() {
       return id
     },
   }
+  // ---- Phase 2 fakes (stateful where the UI behaviour under test depends on it)
+  const planned: Record<string, number> = { Housing: 100000, Groceries: 50000 }
+  const actual: Record<string, number> = { Housing: 85000, Groceries: 32000 }
+  const row = (id: number, name: string) => {
+    const p = planned[name] ?? 0, a = actual[name] ?? 0, rem = p - a
+    const used = p > 0 ? (Math.round((a * 1000) / p) / 10).toFixed(1).replace(/\.0$/, '') : null
+    return { category_id: id, name, kind: 'expense', parent_id: null, planned: m(p), actual: m(a), carried_in: zero, remaining: m(rem), forecast: m(a), pct_used: used, status: rem < 0 ? 'over' : p > 0 && a / p >= 0.85 ? 'warning' : 'ok', prior_year_actual: m(0), percent: null, bucket: null }
+  }
+  const planner = () => {
+    const rows = [row(20, 'Housing'), row(21, 'Groceries')]
+    const pe = rows.reduce((s, r) => s + Number(r.planned.minor), 0), ae = rows.reduce((s, r) => s + Number(r.actual.minor), 0)
+    return { budget: budget, period_key: '2026-12', from: '2026-12-01', to: '2026-12-31', rows, totals: { planned_income: zero, actual_income: m(500000), planned_expenses: m(pe), actual_expenses: m(ae) }, base_income: m(500000), zero_based: null, envelope: null, buckets: null, unbucketed_spending: null, missing_rates: [] }
+  }
+  const budget = { id: 1, name: 'Household', method: 'category', scope: 'all', period_kind: 'monthly', custom_start: null, custom_end: null, currency: 'USD', rollover_mode: 'none', start_period: '2026-01', is_archived: false }
+  let occ: Record<string, unknown>[] = [
+    { id: 1, schedule_id: 1, name: 'Rent', kind: 'expense', due_date: '2026-11-03', amount: m(145000), status: 'pending', payee: 'Landlord', account_name: 'Checking', to_account_name: null, category_name: 'Housing', variable: false, auto_post: false, is_subscription: false, snoozed_until: null, entry_id: null, overdue: true, due_soon: false },
+    { id: 2, schedule_id: 2, name: 'Payroll', kind: 'income', due_date: '2099-01-01', amount: m(520000), status: 'pending', payee: 'Acme', account_name: 'Checking', to_account_name: null, category_name: 'Salary', variable: false, auto_post: false, is_subscription: false, snoozed_until: null, entry_id: null, overdue: false, due_soon: false },
+  ]
+  const cands = [
+    { posting_id: 1, entry_id: 1, date: '2026-01-01', payee: null, memo: 'Opening balance', amount: m(100000), status: 'cleared', selected: false },
+    { posting_id: 2, entry_id: 2, date: '2026-01-10', payee: 'Market', memo: '', amount: m(-20000), status: 'pending', selected: false },
+  ]
+  let reconOpen: number | null = null
+  const reconView = () => {
+    const sel = cands.filter((c) => c.selected).reduce((s, c) => s + Number(c.amount.minor), 0)
+    const rec = { id: 1, account_id: 1, account_name: 'Checking', liability: false, statement_date: '2026-01-31', opening: zero, closing: m(80000), status: 'in_progress', adjustment_entry_id: null, note: '', created_at: '', completed_at: null, reopened_at: null, reopen_reason: null }
+    return { reconciliation: rec, candidates: cands, summary: { statement_closing: m(80000), calculated_balance: m(sel), difference: m(80000 - sel), reconciled_balance: zero, opening_matches: true, outstanding_deposits: m(0), outstanding_payments: m(0), selected_count: cands.filter((c) => c.selected).length } }
+  }
+  Object.assign(handlers, {
+    budgets_list: () => [budget], budget_planner: () => planner(),
+    budget_set_allocation: (a: Record<string, any>) => { const name = a.categoryId === 20 ? 'Housing' : a.categoryId === 21 ? 'Groceries' : 'Other'; planned[name] = Number(a.planned.minor); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    bills_overview: () => occ, schedules_list: () => [], subscriptions_summary: () => ({ rows: [], monthly_total: zero, annual_total: zero, renewals_next_30_days: 0, duplicates: [], missing_rates: [] }), recurring_detect: () => [],
+    occurrence_confirm: (a: Record<string, any>) => { occ = occ.map((o) => (o.id === a.id ? { ...o, status: 'posted', overdue: false, entry_id: 99 } : o)); return 99 }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    goals_list: () => [{ goal: { id: 1, name: 'Emergency fund', target: m(1000000), deadline: '2027-06-01', priority: 1, status: 'active', monthly_contribution: m(50000), notes: '' }, allocated: m(250000), allocations: [{ account_id: 1, account_name: 'Checking', amount: m(250000) }], percent_funded: '25', remaining: m(750000), funded: false, months_left: 6, overdue: false, required_monthly: m(125000), estimated_completion: '2028-03-01', on_track: false, shortfall_monthly: m(75000), over_allocated_accounts: [], missing_rates: [] }],
+    recon_status: () => [], recon_history: () => [], recon_open_session: () => reconOpen, recon_start: () => { reconOpen = 1; return 1 }, recon_view: () => reconView(),
+    recon_select: (a: Record<string, any>) => { for (const c of cands) if (a.postingIds.includes(c.posting_id)) c.selected = a.selected; return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    recon_complete: () => { if (reconView().summary.difference.minor !== '0') return Promise.reject({ code: 'validation', message: 'the statement and your records differ' }); reconOpen = null; return null },
+    report_kinds: () => [{ key: 'income_expense', title: 'Income and expenses' }, { key: 'cash_flow', title: 'Cash flow by month' }],
+    report_saved_list: () => [],
+    report_run: () => ({ meta: { kind: 'income_expense', title: 'Income and expenses', from: '2026-10-01', to: '2026-12-31', reporting_currency: 'USD', valuation_date: '2026-12-31', basis: 'Transactions as dated (cash basis); not a statutory financial statement', filters: { accounts: [], categories: [], payees: [], tags: [], classification: null, status: null }, generated_at: '2026-12-07T00:00:00Z', missing_data: ['No exchange rate for THB->USD: affected amounts are excluded.'], budget: null },
+      columns: [{ key: 'category', label: 'Category', numeric: false }, { key: 'kind', label: 'Kind', numeric: false }, { key: 'amount', label: 'Amount (USD)', numeric: true }],
+      rows: [{ cells: [{ t: 'text', v: 'Salary' }, { t: 'text', v: 'income' }, { t: 'money', v: m(500000) }], drill: { category_id: 11, payee_id: null, month: null }, emphasis: false }, { cells: [{ t: 'text', v: 'Total income' }, { t: 'empty' }, { t: 'money', v: m(500000) }], drill: null, emphasis: true }] }),
+    report_drill: () => [{ entry_id: 5, date: '2026-12-01', payee: 'Acme', memo: 'Payroll', account: 'Checking', category: 'Salary', amount: m(500000) }],
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

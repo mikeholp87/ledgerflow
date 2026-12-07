@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, Plus, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target } from 'lucide-react'
 import { api } from '@/lib/ipc'
 import { RANGE_LABELS, rangeFor, type RangeKey, isValidIsoDate } from '@/lib/dates'
 import { Badge, Button, Input, Select } from '@/components/ui'
@@ -12,6 +12,11 @@ import { Transactions } from '@/features/transactions/Transactions'
 import { TransactionDialog } from '@/features/transactions/TransactionDialog'
 import { Settings } from '@/features/settings/Settings'
 import { Roadmap } from '@/features/roadmap/Roadmap'
+import { Budget } from '@/features/budget/Budget'
+import { Bills } from '@/features/bills/Bills'
+import { Goals } from '@/features/goals/Goals'
+import { Reconcile } from '@/features/reconcile/Reconcile'
+import { Reports } from '@/features/reports/Reports'
 import { CommandPalette } from './CommandPalette'
 
 const NAV: { group: string; items: { id: Page; label: string; icon: React.ReactNode }[] }[] = [
@@ -19,6 +24,15 @@ const NAV: { group: string; items: { id: Page; label: string; icon: React.ReactN
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
     { id: 'accounts', label: 'Accounts', icon: <Wallet size={18} /> },
     { id: 'transactions', label: 'Transactions', icon: <ListOrdered size={18} /> },
+    { id: 'reconcile', label: 'Reconciliation', icon: <Scale size={18} /> },
+  ] },
+  { group: 'Planning', items: [
+    { id: 'budget', label: 'Budget Planner', icon: <PiggyBank size={18} /> },
+    { id: 'bills', label: 'Bills and Income', icon: <CalendarClock size={18} /> },
+    { id: 'goals', label: 'Savings Goals', icon: <Target size={18} /> },
+  ] },
+  { group: 'Analytics', items: [
+    { id: 'reports', label: 'Reports', icon: <BarChart3 size={18} /> },
   ] },
   { group: 'Tools', items: [
     { id: 'settings', label: 'Settings', icon: <Cog size={18} /> },
@@ -93,6 +107,11 @@ export function Shell() {
             {page === 'dashboard' && <Dashboard />}
             {page === 'accounts' && <Accounts />}
             {page === 'transactions' && <Transactions />}
+            {page === 'reconcile' && <Reconcile />}
+            {page === 'budget' && <Budget />}
+            {page === 'bills' && <Bills />}
+            {page === 'goals' && <Goals />}
+            {page === 'reports' && <Reports />}
             {page === 'settings' && <Settings />}
             {page === 'roadmap' && <Roadmap />}
           </main>
