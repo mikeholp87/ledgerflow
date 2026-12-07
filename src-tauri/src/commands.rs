@@ -7,7 +7,7 @@ use database::{Passphrase, Vault, WorkspaceInit};
 use finance_core::{Currency, Decimal};
 use ledger::{
     accounts, balances, budget, forecast, goals, import, investments, journal, loans, rates,
-    reconcile, recurring, register, reports, rules, tx, valuation, xlsx,
+    reconcile, recurring, register, reports, retirement, rules, tx, valuation, xlsx,
 };
 use ledger::{AccountId, AccountKind, EntryId, NewEntry, Status};
 use serde::{Deserialize, Serialize};
@@ -1906,6 +1906,43 @@ pub async fn invest_mark(state: S<'_>, as_of: String) -> Res<Vec<investments::Ma
         Ok(investments::mark_to_market(v.conn_mut(), &as_of)?)
     })
     .await
+}
+
+// ------------------------------------------------------------- retirement
+
+#[tauri::command]
+pub async fn retirement_run(
+    state: S<'_>,
+    scenario: retirement::Scenario,
+) -> Res<retirement::Analysis> {
+    run(&state, move |_| Ok(retirement::analyze(&scenario)?)).await
+}
+#[tauri::command]
+pub async fn retirement_defaults(state: S<'_>, today: String) -> Res<retirement::Defaults> {
+    run(&state, move |v| {
+        let cur = reporting_currency(v)?;
+        Ok(retirement::defaults(v.conn(), cur, &today)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn retirement_saved_list(state: S<'_>) -> Res<Vec<retirement::SavedScenario>> {
+    run(&state, |v| Ok(retirement::list(v.conn())?)).await
+}
+#[tauri::command]
+pub async fn retirement_save(
+    state: S<'_>,
+    name: String,
+    scenario: retirement::Scenario,
+) -> Res<i64> {
+    run(&state, move |v| {
+        Ok(retirement::save(v.conn(), &name, &scenario)?)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn retirement_delete(state: S<'_>, id: i64) -> Res<()> {
+    run(&state, move |v| Ok(retirement::delete(v.conn(), id)?)).await
 }
 
 // ----------------------------------------------------------------- backups

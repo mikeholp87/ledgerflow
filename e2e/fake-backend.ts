@@ -215,6 +215,24 @@ export function installFakeBackend() {
     invest_trades: () => tradeList,
     invest_mark: () => { const r = heldQty > 0 && !refreshed ? [{ symbol: 'AAPL', holding_account_id: 9, from: m(heldQty * 15000), to: m(heldQty * 17000) }] : []; refreshed = true; return r },
   })
+  // ---- Phase 4 fakes: retirement
+  let savedPlans: FRow[] = []
+  Object.assign(handlers, {
+    retirement_defaults: () => ({ suggested_savings: m(25000000), missing_rates: [] }),
+    retirement_saved_list: () => savedPlans,
+    retirement_save: (a: Record<string, any>) => { savedPlans = [...savedPlans, { id: savedPlans.length + 1, name: a.name, scenario: a.scenario }]; return savedPlans.length }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    retirement_delete: (a: Record<string, any>) => { savedPlans = savedPlans.filter((p) => p.id !== a.id); return null }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    retirement_run: (a: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const sc = a.scenario
+      const ok = Number(sc.spending_today.minor) <= 4000000
+      const rows = Array.from({ length: 6 }, (_, i) => ({ age: sc.current_age + i, retired: i >= 3, start_balance: m(10000000 + i * 100000), contribution: m(i < 3 ? 500000 : 0), need: m(i >= 3 ? 400000 : 0), withdrawal: m(i >= 3 ? (ok ? 400000 : 300000) : 0), growth: m(100000), end_balance: m(10500000 + i * 100000), end_balance_real: m(9000000 + i * 90000) }))
+      return {
+        projection: { rows, balance_at_retirement: m(30000000), balance_at_retirement_real: m(20000000), depleted_age: ok ? null : 78, final_balance: m(ok ? 5000000 : 0), final_balance_real: m(ok ? 2500000 : 0), first_year_need: m(400000), success: ok },
+        sustainable_spending_today: m(3800000), additional_annual_contribution_needed: ok ? m(0) : m(240000),
+        sensitivity: [{ label: 'Returns 2 points lower', return_delta: '-2', depleted_age: 74, final_balance_real: m(0), success: false }, { label: 'As entered', return_delta: '0', depleted_age: ok ? null : 78, final_balance_real: m(ok ? 2500000 : 0), success: ok }, { label: 'Returns 2 points higher', return_delta: '2', depleted_age: null, final_balance_real: m(9000000), success: true }],
+      }
+    },
+  })
   ;(window as any).__TAURI_INTERNALS__ = { // eslint-disable-line @typescript-eslint/no-explicit-any
     invoke: async (cmd: string, args: Record<string, unknown>) => {
       const h = handlers[cmd]

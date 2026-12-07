@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target, FileUp, Wand2, Landmark, TrendingUp, LineChart, Briefcase } from 'lucide-react'
+import { BarChart3, BookOpen, CalendarClock, ChevronLeft, ChevronRight, Command, LayoutDashboard, Lock, Map as MapIcon, PiggyBank, Plus, Scale, Search, Settings as Cog, Wallet, ListOrdered, ShieldCheck, DatabaseBackup, Target, FileUp, Wand2, Landmark, TrendingUp, LineChart, Briefcase, Hourglass } from 'lucide-react'
 import { api } from '@/lib/ipc'
 import { RANGE_LABELS, rangeFor, type RangeKey, isValidIsoDate } from '@/lib/dates'
 import { Badge, Button, Input, Select } from '@/components/ui'
@@ -19,6 +19,7 @@ import { Reconcile } from '@/features/reconcile/Reconcile'
 import { Reports } from '@/features/reports/Reports'
 import { Debt } from '@/features/debt/Debt'
 import { Forecast } from '@/features/forecast/Forecast'
+import { Retirement } from '@/features/retirement/Retirement'
 import { NetWorth } from '@/features/networth/NetWorth'
 import { Investments } from '@/features/investments/Investments'
 import { Import } from '@/features/imports/Import'
@@ -37,6 +38,7 @@ const NAV: { group: string; items: { id: Page; label: string; icon: React.ReactN
     { id: 'bills', label: 'Bills and Income', icon: <CalendarClock size={18} /> },
     { id: 'goals', label: 'Savings Goals', icon: <Target size={18} /> },
     { id: 'forecast', label: 'Cash Flow Forecast', icon: <LineChart size={18} /> },
+    { id: 'retirement', label: 'Retirement', icon: <Hourglass size={18} /> },
     { id: 'debt', label: 'Debt and Loans', icon: <Landmark size={18} /> },
   ] },
   { group: 'Analytics', items: [
@@ -127,6 +129,7 @@ export function Shell() {
             {page === 'goals' && <Goals />}
             {page === 'reports' && <Reports />}
             {page === 'forecast' && <Forecast />}
+            {page === 'retirement' && <Retirement />}
             {page === 'debt' && <Debt />}
             {page === 'networth' && <NetWorth />}
             {page === 'invest' && <Investments />}

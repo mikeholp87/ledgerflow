@@ -245,3 +245,38 @@ test('investments pages pass axe in both themes', async ({ page }) => {
   await page.getByRole('tab', { name: 'Trades' }).click()
   await check('trades-empty')
 })
+
+test('retirement: explains problems, gives a headline answer, and saves plans', async ({ page }) => {
+  await nav(page, 'Retirement').click()
+  await expect(page.getByText(/not a forecast of markets/)).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'your money lasts through age 90' })).toBeVisible()
+  await page.getByLabel('Retire at age').fill('30')
+  await expect(page.getByRole('alert').filter({ hasText: 'Retirement age must be after your current age.' })).toBeVisible()
+  await page.getByLabel('Retire at age').fill('65')
+  await page.getByLabel('Return before retirement (% a year)').fill('abc')
+  await expect(page.getByRole('alert').filter({ hasText: 'Return before retirement must be a percentage' })).toBeVisible()
+  await page.getByLabel('Return before retirement (% a year)').fill('6')
+  await page.getByLabel('Spending per year in retirement').fill('60000')
+  await expect(page.getByRole('status').filter({ hasText: 'runs out at age 78' })).toBeVisible()
+  await expect(page.getByText(/more a year/)).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Return sensitivity' })).toContainText('Returns 2 points lower')
+  await page.getByRole('button', { name: /Use my investment accounts/ }).click()
+  await expect(page.getByLabel(/Saved so far/)).toHaveValue('250000.00')
+  await page.getByLabel('Plan name').fill('Plan B')
+  await page.getByRole('button', { name: 'Save plan' }).click()
+  await expect(page.getByRole('list', { name: 'Saved plan list' })).toContainText('Plan B')
+  await page.getByText('View as table').click()
+  await expect(page.getByRole('table', { name: 'Projection by age' })).toBeVisible()
+})
+
+test('retirement page passes axe in both themes', async ({ page }) => {
+  test.setTimeout(120_000)
+  await nav(page, 'Retirement').click()
+  await page.getByText('View as table').click()
+  for (const scheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.waitForTimeout(400)
+    const r = await new AxeBuilder({ page }).analyze()
+    expect(r.violations.flatMap((v) => v.nodes.map((x) => `retirement/${scheme}: ${v.id} ${x.target.join(' ')}`)), scheme).toEqual([])
+  }
+})

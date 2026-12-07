@@ -144,6 +144,11 @@ macro_rules! handler {
             crate::commands::invest_trades,
             crate::commands::invest_lots,
             crate::commands::invest_mark,
+            crate::commands::retirement_run,
+            crate::commands::retirement_defaults,
+            crate::commands::retirement_saved_list,
+            crate::commands::retirement_save,
+            crate::commands::retirement_delete,
         ]
     };
 }

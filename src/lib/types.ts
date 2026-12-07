@@ -327,3 +327,23 @@ export interface Trade {
   price: string; fee: Money; gross: Money; entry_id: number; note: string; voided: boolean; realized_gain: Money | null
 }
 export interface MarkResult { symbol: string; holding_account_id: number; from: Money; to: Money }
+
+// ------------------------------------------------------------------ Phase 4: retirement
+export interface RetirementScenario {
+  current_age: number; retirement_age: number; plan_to_age: number; current_savings: Money; annual_contribution: Money
+  contribution_growth_pct: string; return_before_pct: string; return_after_pct: string; inflation_pct: string
+  spending_today: Money; other_income_today: Money; other_income_start_age: number
+}
+export interface RetirementRow {
+  age: number; retired: boolean; start_balance: Money; contribution: Money; need: Money; withdrawal: Money; growth: Money
+  end_balance: Money; end_balance_real: Money
+}
+export interface RetirementProjection {
+  rows: RetirementRow[]; balance_at_retirement: Money; balance_at_retirement_real: Money; depleted_age: number | null
+  final_balance: Money; final_balance_real: Money; first_year_need: Money; success: boolean
+}
+export interface RetirementAnalysis {
+  projection: RetirementProjection; sustainable_spending_today: Money; additional_annual_contribution_needed: Money | null
+  sensitivity: { label: string; return_delta: string; depleted_age: number | null; final_balance_real: Money; success: boolean }[]
+}
+export interface SavedRetirement { id: number; name: string; scenario: RetirementScenario }

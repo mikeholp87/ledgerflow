@@ -174,4 +174,10 @@ export const api = {
   portfolio: (asOf: string) => call<T.Portfolio>('portfolio', { asOf }),
   investTrades: (holdingId: number | null) => call<T.Trade[]>('invest_trades', { holdingId }),
   investMark: (asOf: string) => call<T.MarkResult[]>('invest_mark', { asOf }),
+  // retirement
+  retirementRun: (scenario: T.RetirementScenario) => call<T.RetirementAnalysis>('retirement_run', { scenario }),
+  retirementDefaults: (today: string) => call<{ suggested_savings: T.Money; missing_rates: string[] }>('retirement_defaults', { today }),
+  retirementSaved: () => call<T.SavedRetirement[]>('retirement_saved_list'),
+  retirementSave: (name: string, scenario: T.RetirementScenario) => call<number>('retirement_save', { name, scenario }),
+  retirementDelete: (id: number) => call<void>('retirement_delete', { id }),
 }

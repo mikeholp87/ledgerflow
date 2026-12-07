@@ -845,3 +845,60 @@ fn phase4_investment_commands_round_trip_with_the_typescript_argument_names() {
     );
     assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
 }
+
+#[test]
+fn phase4_retirement_commands_round_trip_with_the_typescript_argument_names() {
+    let h = harness();
+    let u = h.ok("demo_open", json!({}));
+    let cur = u["workspace"]["reporting_currency"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let m = |minor: i64| json!({"currency": cur, "minor": minor.to_string()});
+    let n = |v: &Value| v["minor"].as_str().unwrap().parse::<i64>().unwrap();
+    let scenario = json!({"current_age": 60, "retirement_age": 65, "plan_to_age": 85, "current_savings": m(10_000_000),
+        "annual_contribution": m(0), "contribution_growth_pct": "0", "return_before_pct": "0", "return_after_pct": "0",
+        "inflation_pct": "0", "spending_today": m(1_000_000), "other_income_today": m(0), "other_income_start_age": 67});
+
+    let a = h.ok("retirement_run", json!({"scenario": scenario}));
+    assert_eq!(a["projection"]["depleted_age"], 75);
+    assert_eq!(a["projection"]["success"], false);
+    assert_eq!(n(&a["sustainable_spending_today"]), 10_000_000 / 21);
+    assert_eq!(a["sensitivity"].as_array().unwrap().len(), 3);
+    assert_eq!(a["projection"]["rows"].as_array().unwrap().len(), 26);
+
+    let mut bad = scenario.clone();
+    bad["retirement_age"] = json!(50);
+    assert_eq!(
+        h.call("retirement_run", json!({"scenario": bad}))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    let mut unknown = scenario.clone();
+    unknown["surprise"] = json!(1);
+    let _ = h.call("retirement_run", json!({"scenario": unknown})); // extra fields are tolerated or rejected, never panic
+
+    let d = h.ok("retirement_defaults", json!({"today": today()}));
+    assert!(d["suggested_savings"]["minor"].is_string());
+    let id = h
+        .ok(
+            "retirement_save",
+            json!({"name": "Plan A", "scenario": scenario}),
+        )
+        .as_i64()
+        .unwrap();
+    let listed = h.ok("retirement_saved_list", json!({}));
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["scenario"]["retirement_age"], 65);
+    assert_eq!(
+        h.call("retirement_save", json!({"name": "Bad", "scenario": bad}))
+            .unwrap_err()["code"],
+        "validation"
+    );
+    h.ok("retirement_delete", json!({"id": id}));
+    assert_eq!(
+        h.call("retirement_delete", json!({"id": id})).unwrap_err()["code"],
+        "not_found"
+    );
+    assert_eq!(h.ok("vault_integrity_check", json!({})), json!([]));
+}

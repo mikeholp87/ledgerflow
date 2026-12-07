@@ -20,6 +20,7 @@ pub mod reconcile;
 pub mod recurring;
 pub mod register;
 pub mod reports;
+pub mod retirement;
 pub mod rules;
 pub mod tx;
 mod types;

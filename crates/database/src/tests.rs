@@ -173,7 +173,7 @@ fn backup_restore_roundtrip_and_tamper_detection() {
         .unwrap();
     let bk = d.path().join("backups").join("b1.lfbackup");
     let info = v.create_backup(&bk).unwrap();
-    assert_eq!(info.manifest.schema_version, 6);
+    assert_eq!(info.manifest.schema_version, 7);
     assert!(
         matches!(v.create_backup(&bk), Err(DbError::AlreadyExists(_))),
         "never overwrite a backup"
@@ -227,12 +227,12 @@ fn backup_restore_roundtrip_and_tamper_detection() {
 }
 
 const M2_OK: Migration = Migration {
-    version: 7,
+    version: 8,
     name: "add_col",
     sql: "ALTER TABLE tags ADD COLUMN note TEXT NOT NULL DEFAULT '';",
 };
 const M2_BAD: Migration = Migration {
-    version: 7,
+    version: 8,
     name: "bad",
     sql: "ALTER TABLE tags ADD COLUMN ok TEXT; ALTER TABLE nonexistent ADD COLUMN x TEXT;",
 };
@@ -261,7 +261,7 @@ fn migration_makes_backup_first_then_applies() {
         .execute("INSERT INTO tags (name, note) VALUES ('a','n')", [])
         .unwrap();
     let mut b = p.as_os_str().to_owned();
-    b.push(".pre-migration-v6.lfbackup");
+    b.push(".pre-migration-v7.lfbackup");
     assert!(PathBuf::from(b).exists(), "pre-migration backup must exist");
 }
 
@@ -275,7 +275,7 @@ fn failed_migration_leaves_db_untouched() {
     let v = Vault::open(&p, &pw("correct horse battery")).unwrap();
     // partial ALTER rolled back; DB still at v1 and usable
     assert!(v.conn().prepare("SELECT ok FROM tags").is_err());
-    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 6);
+    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 7);
 }
 
 #[test]
@@ -283,12 +283,12 @@ fn newer_schema_and_tampered_migration_refused() {
     let d = tempfile::tempdir().unwrap();
     let (p, v) = new_vault(&d);
     drop(v);
-    // DB at v7 opened by an "old app" that only knows v6
+    // DB at v8 opened by an "old app" that only knows v7
     let list2 = with_m1(M2_OK);
     drop(Vault::open_with(&p, &pw("correct horse battery"), &list2).unwrap());
     assert!(matches!(
         Vault::open(&p, &pw("correct horse battery")),
-        Err(DbError::NewerSchema { db: 7, app: 6 })
+        Err(DbError::NewerSchema { db: 8, app: 7 })
     ));
     // tampered v1 text
     let tampered = vec![
@@ -324,6 +324,11 @@ fn newer_schema_and_tampered_migration_refused() {
         },
         Migration {
             version: 7,
+            name: "retirement",
+            sql: crate::migrate::MIGRATIONS[6].sql,
+        },
+        Migration {
+            version: 8,
             name: "add_col",
             sql: M2_OK.sql,
         },
@@ -391,7 +396,7 @@ fn v1_vault_upgrades_to_current_schema_keeping_data_and_a_backup() {
         assert_eq!(crate::migrate::current_version(&conn).unwrap(), 1);
     }
     let v = Vault::open(&p, &pw("correct horse battery")).unwrap();
-    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 6);
+    assert_eq!(crate::migrate::current_version(v.conn()).unwrap(), 7);
     let t: String = v
         .conn()
         .query_row("SELECT name FROM tags", [], |r| r.get(0))
@@ -420,6 +425,7 @@ fn v1_vault_upgrades_to_current_schema_keeping_data_and_a_backup() {
         "investment_txns",
         "investment_lots",
         "lot_disposals",
+        "retirement_scenarios",
     ] {
         let n: i64 = v
             .conn()
@@ -436,4 +442,25 @@ fn v1_vault_upgrades_to_current_schema_keeping_data_and_a_backup() {
         (prev.workspace_name.as_str(), prev.manifest.schema_version),
         ("Old vault", 1)
     );
+}
+
+/// Many threads creating and reopening vaults at once must all succeed (SQLCipher's lazy
+/// crypto set-up used to race when several threads made their first keyed connection together).
+#[test]
+fn concurrent_vault_creation_and_open_all_succeed() {
+    let dir = tempfile::tempdir().unwrap();
+    let handles: Vec<_> = (0..16)
+        .map(|i| {
+            let p = dir.path().join(format!("v{i}.lfvault"));
+            std::thread::spawn(move || {
+                let v =
+                    Vault::create(&p, &pw("correct horse battery"), &init("Concurrent")).unwrap();
+                drop(v);
+                Vault::open(&p, &pw("correct horse battery")).unwrap();
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().unwrap();
+    }
 }
