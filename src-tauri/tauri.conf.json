@@ -32,7 +32,7 @@
     "category": "Finance",
     "shortDescription": "Local-first personal and small-business finance",
     "longDescription": "LedgerFlow is an offline-first, encrypted personal and small-business finance manager with double-entry accounting.",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": ["icons/128x128.png", "icons/32x32.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "linux": { "deb": { "depends": [] } }
   }
 }
