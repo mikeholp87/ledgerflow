@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Native smoke test: launch the built binary against an isolated data dir and make sure it
-# loads its frontend and stays alive. Usage: scripts/smoke.sh [path-to-binary]
+# loads its frontend and stays alive. NOTE: this cannot tell the real UI from the "Could not connect to
+# localhost" error page a plain `cargo build --release` binary shows; build with `pnpm tauri build --no-bundle`. Usage: scripts/smoke.sh [path-to-binary]
 set -euo pipefail
 BIN="${1:-target/debug/ledgerflow}"
 [ -x "$BIN" ] || {

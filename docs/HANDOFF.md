@@ -42,6 +42,8 @@ Read `CLAUDE.md`, then `docs/PROJECT_STATUS.md`. Everything below is verified un
 - Query cache: every successful mutation invalidates everything (`src/lib/queryClient.ts`). The e2e fake backend must throw like the real command (e.g. `loan_project` with no terms) or tests hide or invent crashes.
 - Never use `window.confirm`; use `ConfirmDialog`. Dim with `text-muted`, not `opacity-*` (axe contrast).
 
+- Build the app binary ONLY with `pnpm tauri build --no-bundle`. A plain `cargo build --release` omits Tauri's `custom-protocol` feature, so the binary loads `http://localhost:1420` and the window shows "Could not connect to localhost". `scripts/smoke.sh` cannot detect this (the error page also fires "page Finished"); look at the window.
+
 ## Git
 Local commits on `main` (tracking `origin` = github.com/mikeholp87/ledgerflow). Phases 1-4 are pushed. The Phase 5 commits are **not pushed** — ask the user before pushing.
 
